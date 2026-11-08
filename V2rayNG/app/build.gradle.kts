@@ -20,7 +20,7 @@ android {
     ndkVersion = providers.gradleProperty("NDK_VERSION").getOrElse("30.0.16248370")
 
     defaultConfig {
-        applicationId = "com.patterniha.pattng"
+        applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
         versionCode = 766
@@ -149,7 +149,7 @@ androidComponents {
                 // PattNG: GitHub lists a release's files by name, and a version starts with a digit, which sorts
                 // before "fdroid": the F-Droid files come after the others. The app's update check finds its file
                 // by "fdroid" and the ABI anywhere in the name, see UpdateCheckerManager.getDownloadUrl.
-                if (isFdroid) "PattNG_fdroid_${versionName}_${abi}.apk" else "PattNG_${versionName}_${abi}.apk"
+                if (isFdroid) "SaeidNG_fdroid_${versionName}_${abi}.apk" else "SaeidNG_${versionName}_${abi}.apk"
             })
 
             val abiVersionCode = abiVersionCodes[abi] ?: return@forEach
