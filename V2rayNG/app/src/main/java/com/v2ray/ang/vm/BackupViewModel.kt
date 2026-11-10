@@ -132,12 +132,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                         }
                     } ?: throw IOException("Unable to open input stream for Uri: $uri")
 
-                    val success = performRestore(cacheDir, tempFile)
-                    if (success) {
+                    val error = performRestore(cacheDir, tempFile)
+                    if (error == null) {
                         toastSuccess(R.string.toast_success)
                         _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
                     } else {
-                        toastError(R.string.toast_failure)
+                        toastError(error)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -185,11 +185,17 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
             try {
                 WebDavManager.init(config)
                 val ok = WebDavManager.downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
-                if (ok && performRestore(cacheDir, target)) {
+                if (!ok) {
+                    toastError(R.string.toast_failure)
+                    return@launchFileOperation
+                }
+
+                val restoreError = performRestore(cacheDir, target)
+                if (restoreError == null) {
                     toastSuccess(R.string.toast_success)
                     _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
                 } else {
-                    toastError(R.string.toast_failure)
+                    toastError(restoreError)
                 }
             } finally {
                 target.delete()
@@ -230,22 +236,23 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private suspend fun performRestore(cacheDir: File, zipFile: File): Boolean =
+    /* Returns null on success, or the reason the restore failed, so the UI can
+       show the real cause instead of a generic failure. */
+    private suspend fun performRestore(cacheDir: File, zipFile: File): String? =
         withContext(Dispatchers.IO) {
             val backupDir = File(cacheDir, "restore_${System.nanoTime()}")
             try {
-                if (!ZipUtil.unzipToFolder(zipFile, backupDir.absolutePath)) {
-                    return@withContext false
-                }
+                ZipUtil.restoreToFolder(zipFile, backupDir.absolutePath)?.let { return@withContext it }
 
-                if (MMKV.restoreAllFromDirectory(backupDir.absolutePath) <= 0) {
-                    return@withContext false
+                val count = MMKV.restoreAllFromDirectory(backupDir.absolutePath)
+                if (count <= 0) {
+                    return@withContext getString(R.string.toast_failure)
                 }
 
                 _webDavConfig.value = MmkvManager.decodeWebDavConfig()
                 SettingsChangeManager.makeSetupGroupTab()
                 SettingsChangeManager.makeRestartService()
-                true
+                null
             } finally {
                 backupDir.deleteRecursively()
             }
