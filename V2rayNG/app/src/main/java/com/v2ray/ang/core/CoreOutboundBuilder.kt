@@ -31,6 +31,8 @@ object CoreOutboundBuilder {
             EConfigType.TROJAN -> toOutboundTrojan(profileItem)
             EConfigType.WIREGUARD -> toOutboundWireguard(profileItem)
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
+            // SaeidNG: TUIC, a SOCKS outbound to the local sing-box core, see toOutboundTuic.
+            EConfigType.TUIC -> toOutboundTuic(profileItem)
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
@@ -40,7 +42,9 @@ object CoreOutboundBuilder {
         outbound ?: return null
         // PattNG: an Aether profile's outbound only reaches its core on the loopback address; its dialMode and
         // tcpUserTimeout are those of the exit-node its traffic leaves Xray by, see toOutboundAetherExit.
-        if (profileItem.configType != EConfigType.AETHER) {
+        // SaeidNG: a TUIC profile's outbound likewise only reaches its core on the loopback; the core
+        // (sing-box) dials the TUIC server itself, see toOutboundTuic.
+        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -339,6 +343,23 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AetherCore.of(profileItem).port
+        }
+
+        return outboundBean
+    }
+
+    /**
+     * SaeidNG: a SOCKS outbound to the local TUIC core (sing-box), on the port it listens on, see
+     * [AppConfig.PORT_TUIC_SOCKS]. The core itself is started by the session, see TuicCoreManager;
+     * Xray only dials it on the loopback, and the core dials the TUIC server over QUIC. This mirrors
+     * [toOutboundAether]: a TUIC profile's traffic leaves Xray only as far as its own core.
+     */
+    private fun toOutboundTuic(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.SOCKS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.address = AppConfig.LOOPBACK
+            settings.port = AppConfig.PORT_TUIC_SOCKS.toInt()
         }
 
         return outboundBean

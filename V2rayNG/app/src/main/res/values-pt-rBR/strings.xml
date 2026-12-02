@@ -45,6 +45,7 @@
     <string name="menu_item_import_config_manually_trojan">Adicionar [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">Adicionar [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">Adicionar [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_masque">Adicionar [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Tem certeza de que deseja excluir todos os perfis exibidos atualmente?</string>
     <string name="confirm_delete_duplicate_profiles">Tem certeza de que deseja excluir todos os perfis duplicados exibidos atualmente?</string>
@@ -149,6 +150,8 @@
     <string name="server_lab_port_hop_interval">Intervalo do salto de porta (segundos)</string>
     <string name="server_lab_bandwidth_down">Largura de banda de download (unidades suportadas: k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">Largura de banda de upload (unidades suportadas: k/m/g/t)</string>
+    <string name="server_lab_tuic_congestion_control">Congestion control</string>
+    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
     <string name="server_lab_xhttp_mode">Modo XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON bruto do XHTTP Extra, formato: { XHTTPObject }</string>
     <string name="server_lab_final_mask">JSON bruto do finalMask, formato: { FinalMaskObject }</string>
@@ -694,6 +697,9 @@
     <string name="aether_invalid_command">O comando precisa trazer argumentos para o núcleo Aether, com a porta em que ele escuta depois de --bind</string>
     <string name="aether_unsupported_abi">O núcleo Aether não está disponível para este dispositivo</string>
     <string name="aether_core_stopped">O núcleo Aether parou de funcionar</string>
+    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="aether_core_stopped_no_ech_key">O núcleo Aether parou: o ECH está ativado, mas nenhuma chave ECH utilizável foi encontrada. Sem ela, o nome do servidor teria sido enviado sem criptografia.</string>
     <string name="aether_core_stopped_chain_ended">O Tor ou o Psiphon dentro do túnel Aether terminou, então a conexão foi interrompida: %1$s</string>
     <string name="aether_core_connecting">O núcleo Aether ainda está se conectando</string>

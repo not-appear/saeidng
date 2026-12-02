@@ -45,6 +45,7 @@
     <string name="menu_item_import_config_manually_trojan">إضافة [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">إضافة [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">إضافة [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_masque">إضافة [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">هل أنت متأكد من أنك تريد حذف جميع ملفات التعريف المعروضة حاليًا؟</string>
     <string name="confirm_delete_duplicate_profiles">هل أنت متأكد من أنك تريد حذف جميع ملفات التعريف المكررة المعروضة حاليًا؟</string>
@@ -145,6 +146,8 @@
     <string name="server_lab_port_hop_interval">فاصل تبديل المنفذ (بالثواني)</string>
     <string name="server_lab_bandwidth_down">عرض النطاق للتنزيل (الوحدات المدعومة: k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">عرض النطاق للرفع (الوحدات المدعومة: k/m/g/t)</string>
+    <string name="server_lab_tuic_congestion_control">Congestion control</string>
+    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
     <string name="server_lab_xhttp_mode">وضع XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON خام لحقل XHTTP Extra، بالتنسيق: { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">خدمة xdrive</string>
@@ -704,6 +707,9 @@
     <string name="aether_invalid_command">يجب أن يحتوي الأمر على وسائط نواة Aether، مع منفذ الاستماع بعد --bind</string>
     <string name="aether_unsupported_abi">نواة Aether غير متوفرة لهذا الجهاز</string>
     <string name="aether_core_stopped">توقفت نواة Aether عن العمل</string>
+    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="aether_core_stopped_no_ech_key">توقفت نواة Aether: ميزة ECH مفعّلة لكن لم يُعثر على مفتاح ECH صالح للاستخدام. بدونه كان اسم الخادم سيُرسل بنص واضح.</string>
     <string name="aether_core_stopped_chain_ended">توقف تور أو سايفون داخل نفق Aether، لذا أُوقف الاتصال: %1$s</string>
     <string name="aether_core_connecting">لا تزال نواة Aether قيد الاتصال</string>
