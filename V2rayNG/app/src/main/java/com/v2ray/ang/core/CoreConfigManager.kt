@@ -68,7 +68,7 @@ object CoreConfigManager {
                 // The key of the exit-node carries the content of that profile, so that a test tells it from a changed one.
                 withNodeContent(routed, node)
             }
-            return toConfigResult(context, configContext, v2rayConfig, core)
+            return toConfigResult(context, configContext, v2rayConfig, core, TuicCore.ofOutbounds(configContext.resolvedOutbounds))
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -115,7 +115,8 @@ object CoreConfigManager {
             val core = (dependency as? AetherDependency.Single)?.core
             if (core != null && lacksChainHop(core, v2rayConfig.outbounds)) return chainHopFailure(context, guid)
             if (core != null) exitNodeProblem(core, v2rayConfig.outbounds)?.let { return exitNodeFailure(context, guid, core, it) }
-            return toConfigResult(context, configContext, v2rayConfig, core)
+            // SaeidNG: the TUIC core this configuration runs on, when it has a TUIC outbound.
+            return toConfigResult(context, configContext, v2rayConfig, core, TuicCore.ofOutbounds(configContext.resolvedOutbounds.take(1)))
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
             return ConfigResult(
@@ -612,6 +613,8 @@ object CoreConfigManager {
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
         core: AetherCore?,
+        // SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound.
+        tuicCore: TuicCore? = null,
     ): ConfigResult {
         v2rayConfig.aetherCommand = core?.command
         // PattNG: the ECH outbounds of the profiles get their tags and go after every other outbound, as written
@@ -634,6 +637,8 @@ object CoreConfigManager {
             guid = configContext.guid,
             content = content,
             aetherCore = core,
+            // SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound.
+            tuicCore = tuicCore,
         )
     }
 

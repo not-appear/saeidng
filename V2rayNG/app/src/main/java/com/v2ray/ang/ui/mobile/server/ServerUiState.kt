@@ -39,6 +39,7 @@ import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.fmt.TuicFmt
 import com.v2ray.ang.util.JsonUtil
 
 class ServerUiState(
@@ -66,6 +67,9 @@ class ServerUiState(
     portHoppingInterval: String = "",
     bandwidthDown: String = "",
     bandwidthUp: String = "",
+    // SaeidNG: TUIC, normalized to a valid value in fromProfileItem, see TuicFmt.
+    tuicCongestionControl: String = "",
+    tuicUdpRelayMode: String = "",
     network: String = NetworkType.TCP.type,
     headerType: String = "none",
     mode: String = "",
@@ -163,6 +167,9 @@ class ServerUiState(
     var portHoppingInterval by mutableStateOf(portHoppingInterval)
     var bandwidthDown by mutableStateOf(bandwidthDown)
     var bandwidthUp by mutableStateOf(bandwidthUp)
+    // SaeidNG: TUIC congestion control and UDP relay mode, see TuicFmt.
+    var tuicCongestionControl by mutableStateOf(tuicCongestionControl)
+    var tuicUdpRelayMode by mutableStateOf(tuicUdpRelayMode)
     var network by mutableStateOf(network)
     var headerType by mutableStateOf(headerType)
     var mode by mutableStateOf(mode)
@@ -343,6 +350,8 @@ class ServerUiState(
         val isWireguard = configType == EConfigType.WIREGUARD
         val isMasque = configType == EConfigType.MASQUE
         val isHysteria2 = configType == EConfigType.HYSTERIA2
+        // SaeidNG: TUIC, see TuicFmt.
+        val isTuic = configType == EConfigType.TUIC
         val isAether = configType == EConfigType.AETHER
         val isPsiphon = isAether && aetherPsiphon != AetherPsiphon.OFF.type
         // The Psiphon that makes the HTTP/3 handshake takes Psiphon's settings as well, but the exit country.
@@ -362,7 +371,8 @@ class ServerUiState(
                 else -> null
             },
             flow = if (isVless) flow else null,
-            username = if (isSocksOrHttp) username else null,
+            // SaeidNG: the TUIC uuid lives in username, see TuicFmt.
+            username = if (isSocksOrHttp || isTuic) username else null,
             secretKey = if (isWireguard || isMasque) secretKey else null,
             publicKey = when {
                 isWireguard || isMasque -> publicKey
@@ -382,6 +392,8 @@ class ServerUiState(
             portHoppingInterval = if (isHysteria2) portHoppingInterval else null,
             bandwidthDown = if (isHysteria2) bandwidthDown else null,
             bandwidthUp = if (isHysteria2) bandwidthUp else null,
+            tuicCongestionControl = if (isTuic) tuicCongestionControl.nullIfBlank() else null,
+            tuicUdpRelayMode = if (isTuic) tuicUdpRelayMode.nullIfBlank() else null,
             network = network,
             headerType = headerType,
             mode = mode.nullIfBlank(),
@@ -527,6 +539,9 @@ class ServerUiState(
                 portHoppingInterval = initialConfig.portHoppingInterval ?: "",
                 bandwidthDown = initialConfig.bandwidthDown ?: "",
                 bandwidthUp = initialConfig.bandwidthUp ?: "",
+                // SaeidNG: TUIC, normalized so the dropdowns always hold one of their own values.
+                tuicCongestionControl = initialConfig.tuicCongestionControl?.takeIf { it in TuicFmt.CONGESTION_CONTROLS } ?: "cubic",
+                tuicUdpRelayMode = initialConfig.tuicUdpRelayMode?.takeIf { it in TuicFmt.UDP_RELAY_MODES } ?: "native",
                 network = initialConfig.network ?: NetworkType.TCP.type,
                 headerType = initialConfig.headerType ?: "none",
                 mode = initialConfig.mode ?: "",

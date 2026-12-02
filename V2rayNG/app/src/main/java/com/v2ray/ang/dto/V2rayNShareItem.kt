@@ -96,7 +96,8 @@ data class V2rayNShareItem(
             5 -> EConfigType.VLESS
             6 -> EConfigType.TROJAN
             7 -> EConfigType.HYSTERIA2
-            // 8 -> EConfigType.TUIC
+            // SaeidNG: TUIC, type 8 in the v2rayN subscription format.
+            8 -> EConfigType.TUIC
             9 -> EConfigType.WIREGUARD
             10 -> EConfigType.HTTP
             101 -> EConfigType.POLICYGROUP

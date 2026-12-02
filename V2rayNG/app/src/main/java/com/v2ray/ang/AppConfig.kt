@@ -217,6 +217,8 @@ object AppConfig {
     const val PORT_LOCAL_DNS = "10853"
     const val PORT_SOCKS = "10808"
     const val PORT_AETHER_SOCKS = "10819"
+    // SaeidNG: the loopback port the local TUIC core (sing-box) listens on, see TuicCoreManager.
+    const val PORT_TUIC_SOCKS = "10829"
 
     /** PattNG: where the Aether core asks for the ECH key, and the domain whose key it takes, unless a profile names others. */
     const val AETHER_ECH_DNS = "udp://1.1.1.1"
