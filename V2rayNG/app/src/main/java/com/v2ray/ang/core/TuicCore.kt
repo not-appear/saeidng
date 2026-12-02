@@ -45,7 +45,7 @@ data class TuicCore(val profile: ProfileItem) {
             addProperty("enabled", true)
             tlsServerName()?.let { addProperty("server_name", it) }
             addProperty("insecure", profile.insecure == true)
-            addProperty("alpn", JsonArray().apply {
+            add("alpn", JsonArray().apply {
                 alpnProtocols().forEach { add(it) }
             })
             profile.pinnedCA256?.nullIfBlank()?.let { addProperty("pinned_peer_certificate_sha256", it) }
