@@ -58,6 +58,8 @@ object CoreServiceManager {
 
     /** The Aether core the running configuration depends on, null when it has no Aether outbound. */
     private var currentAether: AetherCore? = null
+    /** SaeidNG: the TUIC core the running configuration depends on, null when it has no TUIC outbound. */
+    private var currentTuic: TuicCore? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
 
@@ -73,6 +75,8 @@ object CoreServiceManager {
     /** Set once an Aether exit has stopped the service, so a second report of the same exit is a no-op. */
     @Volatile
     private var aetherExitHandled = false
+    /** SaeidNG: whether the TUIC core's exit has already been handled for this session, see onTuicExit. */
+    private var tuicExitHandled = false
 
     @Volatile
     private var isReloading = false
@@ -223,6 +227,9 @@ object CoreServiceManager {
         // A reload still has the previous session's core; it ends before Xray starts again. The new core,
         // if any, starts once Xray listens, see launchNativeCore.
         AetherCoreManager.stop()
+        // SaeidNG: and the previous session's TUIC core, before any refusal below can leak it.
+        TuicCoreManager.stop()
+        currentTuic = null
         if (aether != null) {
             checkAetherPorts(service, guid, aether, result.content, isReload)
             // The check can take seconds. A reload starts Xray again only while the monitor that asked for it is
@@ -230,11 +237,38 @@ object CoreServiceManager {
             if (!goesOn()) return false
         }
 
+        // SaeidNG: the TUIC core (sing-box) dials its server directly, not through Xray, so it
+        // starts before Xray, and the start waits for it to listen: Xray's TUIC outbound dials
+        // its port as soon as Xray starts.
+        val tuic = result.tuicCore
+        if (tuic != null && !TuicCoreManager.isSupported(service)) {
+            throw StartFailure(service.getString(R.string.tuic_unsupported_abi))
+        }
+        if (tuic != null) {
+            tuicExitHandled = false
+            currentTuic = tuic
+            TuicCoreManager.start(service, tuic) { onTuicExit(guid) }
+            if (!TuicCoreManager.awaitListening()) {
+                TuicCoreManager.stop()
+                currentTuic = null
+                throw StartFailure(service.getString(R.string.tuic_core_not_listening))
+            }
+            // The wait can take seconds; a stop that came meanwhile owns what follows.
+            if (!goesOn()) {
+                TuicCoreManager.stop()
+                currentTuic = null
+                return false
+            }
+        }
+
         try {
             launchNativeCore(service, guid, config, aether, result.content, vpnInterface, isReload)
         } catch (e: Exception) {
             // Setup failed after this attempt spawned the Aether process; release it with the rest.
             AetherCoreManager.stop()
+            // SaeidNG: and the TUIC core this attempt started.
+            TuicCoreManager.stop()
+            currentTuic = null
             throw e
         }
         return true
@@ -418,6 +452,25 @@ object CoreServiceManager {
     }
 
     /**
+     * SaeidNG: stops the service once the TUIC core is gone while Xray still runs, as
+     * [onAetherExit] does for the Aether core: the TUIC traffic has nowhere to go.
+     */
+    private fun onTuicExit(guid: String) {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (tuicExitHandled || TuicCoreManager.isRunning || !isRunning() || serviceControl?.get() !== control) return@execute
+            tuicExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: TUIC core exited while running, stopping ${service.javaClass.simpleName}, guid=$guid"
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.tuic_core_stopped))
+            control.stopService()
+        }
+    }
+
+    /**
      * Stops the V2Ray core service.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
      * @return True if the core was stopped successfully, false otherwise.
@@ -434,6 +487,9 @@ object CoreServiceManager {
         NotificationManager.cancelNotification()
         cancelAetherWarmUp()
         AetherCoreManager.stop()
+        // SaeidNG: and the TUIC core.
+        TuicCoreManager.stop()
+        currentTuic = null
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -591,6 +647,9 @@ object CoreServiceManager {
             NotificationManager.cancelNotification()
             cancelAetherWarmUp()
             AetherCoreManager.stop()
+            // SaeidNG: and the TUIC core the reload started.
+            TuicCoreManager.stop()
+            currentTuic = null
             try {
                 coreController.stopLoop()
             } catch (e: Exception) {

@@ -12,6 +12,8 @@ enum class NetworkType(val type: String) {
     //QUIC("quic"),
     GRPC("grpc"),
     HYSTERIA("hysteria"),
+    // SaeidNG: TUIC, a QUIC protocol like Hysteria2; its transport marker, see TuicFmt.
+    TUIC("tuic"),
     MASQUE("masque"),
     XDRIVE("xdrive");
 

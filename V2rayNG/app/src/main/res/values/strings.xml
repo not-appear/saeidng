@@ -45,6 +45,7 @@
     <string name="menu_item_import_config_manually_trojan">Add [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">Add [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">Add [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_masque">Add [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Are you sure you want to delete all profiles currently shown?</string>
     <string name="confirm_delete_duplicate_profiles">Are you sure you want to delete all duplicate profiles currently shown?</string>
@@ -145,6 +146,8 @@
     <string name="server_lab_port_hop_interval">Port hopping interval (seconds)</string>
     <string name="server_lab_bandwidth_down">Download bandwidth (supported units: k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">Upload bandwidth (supported units: k/m/g/t)</string>
+    <string name="server_lab_tuic_congestion_control">Congestion control</string>
+    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
     <string name="server_lab_xhttp_mode">XHTTP Mode</string>
     <string name="server_lab_xhttp_extra">XHTTP Extra raw JSON, format: { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">xdrive service</string>
@@ -703,6 +706,9 @@
     <string name="aether_invalid_command">The command has to name arguments for the Aether core, with the port it listens on after --bind</string>
     <string name="aether_unsupported_abi">The Aether core is not available for this device</string>
     <string name="aether_core_stopped">The Aether core stopped running</string>
+    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="aether_core_stopped_no_ech_key">The Aether core stopped: ECH is on, but no usable ECH key was found. Without one, the server name would have gone out in the clear.</string>
     <string name="aether_core_stopped_chain_ended">Tor or Psiphon inside the Aether tunnel ended, so the connection was stopped: %1$s</string>
     <string name="aether_core_connecting">The Aether core is still connecting</string>

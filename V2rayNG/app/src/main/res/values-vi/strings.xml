@@ -45,6 +45,7 @@
     <string name="menu_item_import_config_manually_trojan">Thêm [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">Thêm [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">Thêm [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_masque">Thêm [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Bạn có chắc muốn xóa tất cả cấu hình đang hiển thị không?</string>
     <string name="confirm_delete_duplicate_profiles">Bạn có chắc muốn xóa tất cả cấu hình trùng lặp đang hiển thị không?</string>
@@ -145,6 +146,8 @@
     <string name="server_lab_port_hop_interval">Khoảng thời gian đổi cổng (giây)</string>
     <string name="server_lab_bandwidth_down">Băng thông tải xuống (đơn vị hỗ trợ: k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">Băng thông tải lên (đơn vị hỗ trợ: k/m/g/t)</string>
+    <string name="server_lab_tuic_congestion_control">Congestion control</string>
+    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
     <string name="server_lab_xhttp_mode">Chế độ XHTTP</string>
     <string name="server_lab_xhttp_extra">JSON thô của XHTTP Extra, định dạng: { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">Dịch vụ xdrive</string>
@@ -693,6 +696,9 @@
     <string name="aether_invalid_command">Lệnh phải có các tham số cho lõi Aether, với cổng lắng nghe đặt sau --bind</string>
     <string name="aether_unsupported_abi">Lõi Aether không khả dụng cho thiết bị này</string>
     <string name="aether_core_stopped">Lõi Aether đã dừng chạy</string>
+    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Lõi Aether đã dừng: ECH đang bật nhưng không tìm thấy khóa ECH dùng được. Không có khóa, tên máy chủ sẽ bị gửi đi ở dạng rõ.</string>
     <string name="aether_core_stopped_chain_ended">Tor hoặc Psiphon bên trong đường hầm Aether đã dừng, nên kết nối đã bị dừng: %1$s</string>
     <string name="aether_core_connecting">Lõi Aether vẫn đang kết nối</string>

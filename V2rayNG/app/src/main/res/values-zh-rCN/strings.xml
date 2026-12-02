@@ -45,6 +45,7 @@
     <string name="menu_item_import_config_manually_trojan">添加 [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">添加 [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">添加 [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_masque">添加 [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">确定要删除当前显示的所有配置吗？</string>
     <string name="confirm_delete_duplicate_profiles">确定要删除当前显示的所有重复配置吗？</string>
@@ -145,6 +146,8 @@
     <string name="server_lab_port_hop_interval">端口跳跃间隔 (秒)</string>
     <string name="server_lab_bandwidth_down">带宽下行 (支持的单位 k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">带宽上行 (支持的单位 k/m/g/t)</string>
+    <string name="server_lab_tuic_congestion_control">Congestion control</string>
+    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
     <string name="server_lab_xhttp_mode">XHTTP 模式</string>
     <string name="server_lab_xhttp_extra">XHTTP Extra 原始 JSON，格式： { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">xdrive 服务</string>
@@ -693,6 +696,9 @@
     <string name="aether_invalid_command">命令必须包含 Aether 内核的参数，并在 --bind 后给出监听端口</string>
     <string name="aether_unsupported_abi">此设备不支持 Aether 内核</string>
     <string name="aether_core_stopped">Aether 内核已停止运行</string>
+    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether 内核已停止：ECH 已开启，但没有找到可用的 ECH 密钥。没有密钥，服务器名称就会以明文发送。</string>
     <string name="aether_core_stopped_chain_ended">Aether 隧道内的 Tor 或 Psiphon 已结束，因此连接已停止：%1$s</string>
     <string name="aether_core_connecting">Aether 内核仍在连接中</string>

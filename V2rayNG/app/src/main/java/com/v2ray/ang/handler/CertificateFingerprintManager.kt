@@ -18,7 +18,9 @@ object CertificateFingerprintManager {
         val request = buildRequest(profile) ?: return null
         // alpn can be "h2,http/1.1" so need to split by parts
         val alpn = profile.alpn.orEmpty().split(",").map { it.trim() }
+        // SaeidNG: TUIC speaks QUIC, as Hysteria2 does, so its certificate is fetched over QUIC.
         val useQuic = profile.configType == EConfigType.HYSTERIA2 ||
+            profile.configType == EConfigType.TUIC ||
             (profile.configType == EConfigType.MASQUE && ("h2" !in alpn || "h3" in alpn))
         val result = if (useQuic) {
             fetch("quic", request) { Libv2ray.fetchQuicCertSha256(it) }
