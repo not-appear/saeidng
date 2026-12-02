@@ -53,8 +53,14 @@ for abi in $ABIS; do
   stage="$(mktemp -d)"
 
   echo "[sing-box] building sing-box $SINGBOX_VERSION for $abi (linux/$goarch${goarm:+ v$goarm})"
-  GOBIN="$stage" GOOS=linux GOARCH="$goarch" GOARM="$goarm" CGO_ENABLED=0 \
-    go install "github.com/sagernet/sing-box/cmd/sing-box@$SINGBOX_VERSION"
+  # go install refuses a cross-compiled binary when GOBIN is set, so build from
+  # a throwaway module instead: fetch the pinned version, then go build -o.
+  mkdir -p "$stage/mod"
+  (cd "$stage/mod" && \
+    go mod init tmp-singbox >/dev/null && \
+    go get "github.com/sagernet/sing-box@$SINGBOX_VERSION" >/dev/null && \
+    GOOS=linux GOARCH="$goarch" GOARM="$goarm" CGO_ENABLED=0 \
+      go build -o "$stage/sing-box" github.com/sagernet/sing-box/cmd/sing-box)
 
   produced="$stage/sing-box"
   if [[ ! -f "$produced" ]]; then
