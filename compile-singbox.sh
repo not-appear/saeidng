@@ -53,15 +53,15 @@ for abi in $ABIS; do
   stage="$(mktemp -d)"
 
   echo "[sing-box] building sing-box $SINGBOX_VERSION for $abi (linux/$goarch${goarm:+ v$goarm})"
-  # go install refuses a cross-compiled binary when GOBIN is set, so build from
-  # a throwaway module instead: fetch the pinned version, then go build -o.
-  mkdir -p "$stage/mod"
-  (cd "$stage/mod" && \
-    go mod init tmp-singbox >/dev/null && \
-    go get "github.com/sagernet/sing-box/cmd/sing-box@$SINGBOX_VERSION" >/dev/null && \
-    go mod tidy >/dev/null && \
+  # Build from a checkout of the pinned tag: the repo's own go.mod/go.sum are
+  # complete, so no throwaway-module resolution is needed. (go install refuses
+  # cross-compiled binaries when GOBIN is set, and a throwaway module cannot
+  # keep the cmd requirement through go mod tidy, because it has no source
+  # files of its own importing it.)
+  git clone --depth 1 --branch "$SINGBOX_VERSION" https://github.com/sagernet/sing-box.git "$stage/src" >/dev/null
+  (cd "$stage/src" && \
     GOOS=linux GOARCH="$goarch" GOARM="$goarm" CGO_ENABLED=0 \
-      go build -o "$stage/sing-box" github.com/sagernet/sing-box/cmd/sing-box)
+      go build -o "$stage/sing-box" ./cmd/sing-box)
 
   produced="$stage/sing-box"
   if [[ ! -f "$produced" ]]; then
