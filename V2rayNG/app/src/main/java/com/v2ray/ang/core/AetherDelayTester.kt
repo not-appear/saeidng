@@ -300,7 +300,8 @@ object AetherDelayTester {
         }
     }
 
-    private fun deadlineAfter(ms: Long): Long = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms)
+    // SaeidNG: internal so TuicDelayTester can probe through the TUIC core on the same budget.
+    internal fun deadlineAfter(ms: Long): Long = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms)
 
     private fun timedRequest(client: OkHttpClient, request: Request, calls: ProbeCalls): Long? = try {
         val started = System.nanoTime()
