@@ -5,6 +5,7 @@ import com.v2ray.ang.core.AetherDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
+import com.v2ray.ang.core.TuicDelayTester
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.enums.EConfigType
@@ -124,6 +125,11 @@ class RealPingWorkerService(
         if (config.configType == EConfigType.AETHER && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
             return AetherDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
+        // SaeidNG: a TUIC profile is measured through its core alone, as an Aether profile is,
+        // unless its subscription chains it with other hops.
+        if (config.configType == EConfigType.TUIC && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
+            return TuicDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
+        }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
@@ -141,9 +147,22 @@ class RealPingWorkerService(
                 }
             }
         }
+        // SaeidNG: the configuration reaches the internet through a TUIC outbound, so it is
+        // measured behind that core, as an Aether configuration is: the live session, or a test
+        // core on the same port, which its TUIC outbounds dial either way.
+        val tuic = configResult.tuicCore
+        if (tuic != null) {
+            return TuicDelayTester.measureVia(context, guid, tuic) { _, _ ->
+                RealPingExecutionLimiter.run(config.configType) {
+                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+                }
+            }
+        }
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
+            // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
+            && config.configType != EConfigType.TUIC
             && config.alpn?.startsWith("h3") != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
@@ -171,6 +190,8 @@ class RealPingWorkerService(
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
+            // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
+            && config.configType != EConfigType.TUIC
             && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null

@@ -70,6 +70,10 @@ data class ProfileItem(
 
     var obfs: String? = null,
     var obfsPassword: String? = null,
+    // SaeidNG: TUIC (TUICv5) settings, as its link carries them: the congestion control
+    // (cubic, new_reno, bbr) and the UDP relay mode (native, quic); null means the core's default.
+    var tuicCongestionControl: String? = null,
+    var tuicUdpRelayMode: String? = null,
     var minPacketSize: String? = null,
     var maxPacketSize: String? = null,
     var portHopping: String? = null,

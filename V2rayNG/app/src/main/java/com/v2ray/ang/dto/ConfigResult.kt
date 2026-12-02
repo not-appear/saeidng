@@ -1,6 +1,7 @@
 package com.v2ray.ang.dto
 
 import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.TuicCore
 
 data class ConfigResult(
     var status: Boolean,
@@ -11,4 +12,6 @@ data class ConfigResult(
     var localizedError: Boolean = false,
     /** The Aether core the configuration runs on, when it has an Aether outbound; the daemon starts it. */
     var aetherCore: AetherCore? = null,
+    /** SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound; the daemon starts it. */
+    var tuicCore: TuicCore? = null,
 )
