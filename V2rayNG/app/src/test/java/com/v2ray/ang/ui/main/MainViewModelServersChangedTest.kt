@@ -130,12 +130,25 @@ class MainViewModelServersChangedTest {
             }
             return serverGuids
         }
-        override fun decodeServerConfig(guid: String): ProfileItem? =
-            ProfileItem.create(EConfigType.VLESS).apply {
+        override fun decodeServerConfig(guid: String): ProfileItem? {
+            val call = decodeCalls.incrementAndGet()
+            if (blockDecodeAfter >= 0 && call > blockDecodeAfter) {
+                decodeGate.await(5, TimeUnit.SECONDS)
+            }
+            return ProfileItem.create(EConfigType.VLESS).apply {
                 subscriptionId = SUB
                 remarks = guid
                 description = guid
             }
+        }
+
+        /** The decode calls after this count wait until [releaseDecode] is called. -1 disables the gate. */
+        @Volatile
+        var blockDecodeAfter = -1
+        private val decodeGate = CountDownLatch(1)
+        private val decodeCalls = AtomicInteger(0)
+
+        fun releaseDecode() = decodeGate.countDown()
 
         override fun decodeAffiliationInfo(guid: String): ServerAffiliationInfo? = null
 
@@ -195,6 +208,22 @@ class MainViewModelServersChangedTest {
         source.events.send(MainServiceEvent.ServersChanged)
 
         viewModel.awaitServers("a", "c", "d")
+    }
+
+    @Test
+    fun aLargeGroupShowsItsFirstPageAtOnceAndTheRestOnceRead() = runBlocking {
+        val source = FakeSource()
+        source.serverGuids = (0 until 60).map { "s$it" }
+        // The reads after the first page wait, so the first page is seen before the rest is read.
+        source.blockDecodeAfter = 50
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+
+        val firstPage = (0 until 50).map { "s$it" }.toTypedArray()
+        viewModel.awaitServers(*firstPage)
+        source.releaseDecode()
+
+        val all = (0 until 60).map { "s$it" }.toTypedArray()
+        viewModel.awaitServers(*all)
     }
 
     @Test
