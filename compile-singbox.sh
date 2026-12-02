@@ -58,7 +58,7 @@ for abi in $ABIS; do
   mkdir -p "$stage/mod"
   (cd "$stage/mod" && \
     go mod init tmp-singbox >/dev/null && \
-    go get "github.com/sagernet/sing-box@$SINGBOX_VERSION" >/dev/null && \
+    go get "github.com/sagernet/sing-box/cmd/sing-box@$SINGBOX_VERSION" >/dev/null && \
     go mod tidy >/dev/null && \
     GOOS=linux GOARCH="$goarch" GOARM="$goarm" CGO_ENABLED=0 \
       go build -o "$stage/sing-box" github.com/sagernet/sing-box/cmd/sing-box)
