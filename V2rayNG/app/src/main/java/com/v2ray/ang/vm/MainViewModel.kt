@@ -154,6 +154,16 @@ class MainViewModel(
     private val readingNumbers = ConcurrentHashMap<String, Int>()
     private val shownReadings = ConcurrentHashMap<String, Int>()
 
+    /**
+     * SaeidNG: per group, whether the cached list is the whole group. A group shown from its first page is cached in
+     * part until its background fill completes it, see [loadGroupFirstPage] and [fillGroupRest]; a group read in full
+     * is cached whole at once, see [loadGroup].
+     */
+    private val groupFullyLoaded: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** SaeidNG: the background fill of a group shown from its first page, see [ensureGroupFill]. */
+    private val groupFillJobs = ConcurrentHashMap<String, Job>()
+
     private var setupGroupJob: Job? = null
     private var preloadJob: Job? = null
     private var selectedGroupLoadJob: Job? = null
@@ -453,24 +463,143 @@ class MainViewModel(
      */
     private class GroupReading(val servers: List<ServersCache>, val settledMoves: Int, val number: Int)
 
+    /**
+     * SaeidNG: the servers of the group [groupId] as read, with how many of its moves were settled then, and the number
+     * of the reading, see [updateGroupUi]. A group already read in full is returned from its cached list; a group read
+     * only to its first page waits for its background fill, so a caller always sees the whole group.
+     */
     private suspend fun loadGroup(
         groupId: String,
         forceRefresh: Boolean = false
     ): GroupReading {
+        if (!forceRefresh) {
+            val cached = cacheMutex.withLock { groupDataCache[groupId] }
+            if (cached != null) {
+                if (groupFullyLoaded.contains(groupId)) {
+                    return GroupReading(cached, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+                }
+                groupFillJobs[groupId]?.join()
+                val full = cacheMutex.withLock { groupDataCache[groupId] }
+                if (full != null && groupFullyLoaded.contains(groupId)) {
+                    return GroupReading(full, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+                }
+            }
+        }
         val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
         return loadMutex.withLock {
             if (!forceRefresh) {
-                cacheMutex.withLock { groupDataCache[groupId]?.let { return@withLock it } }
+                val cached = cacheMutex.withLock { groupDataCache[groupId] }
+                if (cached != null && groupFullyLoaded.contains(groupId)) {
+                    return@withLock GroupReading(cached, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+                }
             }
             val servers = buildServersCache(getServerGuidList(groupId))
             currentCoroutineContext().ensureActive()
             // PattNG: under the group's load lock, which a move is stored under too, see [storeMove], and numbered in turn.
             cacheMutex.withLock {
                 groupDataCache[groupId] = servers
+                groupFullyLoaded += groupId
                 val number = readingNumbers.merge(groupId, 1, Int::plus)!!
                 GroupReading(servers, settledMoves.getOrDefault(groupId, 0), number)
             }
         }
+    }
+
+    /**
+     * SaeidNG: the first page of the group [groupId], so a large group is usable before the rest is read. A group
+     * already read in full is returned whole; a group read in part is returned as read, its fill already running, see
+     * [ensureGroupFill]. The cached list is the part read until the fill completes it.
+     */
+    private suspend fun loadGroupFirstPage(
+        groupId: String,
+        forceRefresh: Boolean = false
+    ): GroupReading {
+        if (!forceRefresh) {
+            val cached = cacheMutex.withLock { groupDataCache[groupId] }
+            if (cached != null) {
+                return GroupReading(cached, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+            }
+        }
+        val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
+        return loadMutex.withLock {
+            if (!forceRefresh) {
+                val cached = cacheMutex.withLock { groupDataCache[groupId] }
+                if (cached != null) {
+                    return@withLock GroupReading(cached, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+                }
+            }
+            val guids = getServerGuidList(groupId)
+            val firstPage = buildServersCache(guids.take(FIRST_PAGE_SIZE))
+            currentCoroutineContext().ensureActive()
+            val reading = cacheMutex.withLock {
+                groupDataCache[groupId] = firstPage
+                if (guids.size <= FIRST_PAGE_SIZE) {
+                    groupFullyLoaded += groupId
+                } else {
+                    groupFullyLoaded -= groupId
+                }
+                val number = readingNumbers.merge(groupId, 1, Int::plus)!!
+                GroupReading(firstPage, settledMoves.getOrDefault(groupId, 0), number)
+            }
+            if (guids.size > FIRST_PAGE_SIZE) {
+                ensureGroupFill(groupId, guids)
+            }
+            reading
+        }
+    }
+
+    /** SaeidNG: starts the background fill of the group [groupId] whose first page is shown, see [fillGroupRest]. */
+    private fun ensureGroupFill(groupId: String, guids: List<String>) {
+        val running = groupFillJobs[groupId]
+        if (running != null && running.isActive) return
+        groupFillJobs[groupId] = viewModelScope.launch(preloadDispatcher) {
+            try {
+                fillGroupRest(groupId, guids)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to finish loading group: $groupId", error)
+            }
+        }
+    }
+
+    /**
+     * SaeidNG: reads the rest of the group [groupId] after its first page and shows the whole group, see
+     * [loadGroupFirstPage]. Only appends when the cache is still the first page it started from; a fresh read meanwhile
+     * takes over instead, and the group is then read in full by it. The first page consumed [FIRST_PAGE_SIZE] guids
+     * whether or not each decoded, so the rest starts after them and no server is read twice.
+     */
+    private suspend fun fillGroupRest(groupId: String, guids: List<String>) {
+        val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
+        val reading = loadMutex.withLock {
+            val cached = cacheMutex.withLock { groupDataCache[groupId] }
+            if (cached == null || groupFullyLoaded.contains(groupId)) return
+            val consumed = minOf(guids.size, FIRST_PAGE_SIZE)
+            if (consumed >= guids.size) {
+                cacheMutex.withLock { groupFullyLoaded += groupId }
+                return
+            }
+            val rest = buildServersCache(guids.drop(consumed))
+            currentCoroutineContext().ensureActive()
+            cacheMutex.withLock {
+                val current = groupDataCache[groupId]
+                if (current == null || groupFullyLoaded.contains(groupId)) return@withLock null
+                val combined = current + rest
+                groupDataCache[groupId] = combined
+                groupFullyLoaded += groupId
+                val number = readingNumbers.merge(groupId, 1, Int::plus)!!
+                GroupReading(combined, settledMoves.getOrDefault(groupId, 0), number)
+            }
+        }
+        reading?.let { updateGroupUi(groupId, it) }
+    }
+
+    /**
+     * SaeidNG: waits until the group [groupId] is read in full, so a bulk action sees every server, see
+     * [loadGroupFirstPage].
+     */
+    private suspend fun awaitGroupFullyLoaded(groupId: String) {
+        groupFillJobs[groupId]?.join()
     }
 
     private fun applyKeywordFilter(servers: List<ServersCache>, filter: String): List<ServersCache> {
@@ -586,7 +715,12 @@ class MainViewModel(
         return viewModelScope.launch(ioDispatcher) {
             try {
                 if (forceRefresh) {
-                    cacheMutex.withLock { groupDataCache.clear() }
+                    cacheMutex.withLock {
+                        groupDataCache.clear()
+                        groupFullyLoaded.clear()
+                    }
+                    groupFillJobs.values.forEach { it.cancel() }
+                    groupFillJobs.clear()
                 }
                 val groups = getSubscriptions().map {
                     GroupMapItem(
@@ -614,7 +748,7 @@ class MainViewModel(
                     return@launch
                 }
 
-                val selectedServers = loadGroup(selectedGroup, forceRefresh)
+                val selectedServers = loadGroupFirstPage(selectedGroup, forceRefresh)
                 updateGroupUi(selectedGroup, selectedServers)
 
                 if (!initialPageReady.isCompleted) {
@@ -623,12 +757,14 @@ class MainViewModel(
 
                 val selectedIndex =
                     groups.indexOfFirst { it.id == selectedGroup }.coerceAtLeast(0)
-                val preloadOrder = radialPreloadOrder(groups, selectedIndex)
+                // SaeidNG: only the groups next to the selected one are preloaded; the rest are read on demand, so
+                // launch does not decode every subscription first, see [loadGroupFirstPage].
+                val preloadOrder = radialPreloadOrder(groups, selectedIndex).take(NEIGHBOR_PRELOAD_COUNT)
                 preloadJob = viewModelScope.launch(preloadDispatcher) {
                     preloadOrder.forEach { groupId ->
                         ensureActive()
                         delay(32)
-                        val servers = loadGroup(groupId, forceRefresh)
+                        val servers = loadGroupFirstPage(groupId, forceRefresh)
                         updateGroupUi(groupId, servers)
                     }
                 }
@@ -706,6 +842,10 @@ class MainViewModel(
             withContext(ioDispatcher) {
                 try {
                     val groupId = uiState.value.selectedGroupId
+                    if (groupId.isNotEmpty()) {
+                        // SaeidNG: waits for the group's background fill, so the export covers every server.
+                        awaitGroupFullyLoaded(groupId)
+                    }
                     val list = if (groupId.isEmpty() && uiState.value.searchQuery.isEmpty()) {
                         getServerGuidList("")
                     } else {
@@ -731,6 +871,8 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
+                    // SaeidNG: waits for the group's background fill, so every server is removed, not only the first page.
+                    awaitGroupFullyLoaded(uiState.value.selectedGroupId)
                     val count =
                         if (uiState.value.selectedGroupId.isEmpty() && uiState.value.searchQuery.isEmpty()) {
                             removeAllServer()
@@ -757,6 +899,8 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
+                    // SaeidNG: waits for the group's background fill, so duplicates are found in every server.
+                    awaitGroupFullyLoaded(uiState.value.selectedGroupId)
                     val seen = HashSet<ProfileItem>()
                     val duplicates = ArrayList<String>()
                     currentServers().forEach { server ->
@@ -784,6 +928,8 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
+                    // SaeidNG: waits for the group's background fill, so invalid servers are found in every server.
+                    awaitGroupFullyLoaded(uiState.value.selectedGroupId)
                     val count = removeInvalidServerInternal()
                     viewModelScope.launch(ioDispatcher) {
                         cacheMutex.withLock { groupDataCache.clear() }
@@ -855,7 +1001,7 @@ class MainViewModel(
         selectedGroupLoadJob?.cancel()
         selectedGroupLoadJob = viewModelScope.launch(ioDispatcher) {
             try {
-                updateGroupUi(id, loadGroup(id))
+                updateGroupUi(id, loadGroupFirstPage(id))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1022,50 +1168,52 @@ class MainViewModel(
     fun testAllRealPing(onlyTcp: Boolean = false) {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
-        val servers = currentServers()
-        if (servers.isEmpty()) {
-            return
-        }
-        val serverGuids = servers.map { it.guid }
-        mutableServerGroupState(groupId).update { current ->
-            current.copy(
-                servers = current.servers.map { server ->
-                    if (server.testDelayMillis == 0L) server
-                    else server.copy(testDelayMillis = 0L)
-                },
-                rows = current.rows.map { row ->
-                    if (row.testDelayMillis == 0L) row
-                    else row.copy(testDelayMillis = 0L)
-                }
+        // SaeidNG: waits for the group's background fill, so the test covers every server, see [awaitGroupFullyLoaded].
+        viewModelScope.launch {
+            awaitGroupFullyLoaded(groupId)
+            val servers = currentServers()
+            if (servers.isEmpty()) return@launch
+            val serverGuids = servers.map { it.guid }
+            mutableServerGroupState(groupId).update { current ->
+                current.copy(
+                    servers = current.servers.map { server ->
+                        if (server.testDelayMillis == 0L) server
+                        else server.copy(testDelayMillis = 0L)
+                    },
+                    rows = current.rows.map { row ->
+                        if (row.testDelayMillis == 0L) row
+                        else row.copy(testDelayMillis = 0L)
+                    }
+                )
+            }
+            val request = testRequests.beginBulk(groupId)
+            val message = TestServiceMessage(
+                key = AppConfig.MSG_MEASURE_CONFIG_START,
+                subscriptionId = groupId,
+                serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
+                onlyTcp = onlyTcp
             )
-        }
-        val request = testRequests.beginBulk(groupId)
-        val message = TestServiceMessage(
-            key = AppConfig.MSG_MEASURE_CONFIG_START,
-            subscriptionId = groupId,
-            serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
-            onlyTcp = onlyTcp
-        )
-        _uiState.update {
-            it.copy(
-                isTesting = true,
-                status = MainStatus.Testing
-            )
-        }
-        bulkTestJob = viewModelScope.launch {
-            withContext(ioDispatcher) {
-                clearAllTestDelayResults(serverGuids)
-                val resetGuids = serverGuids.toHashSet()
-                cacheMutex.withLock {
-                    groupDataCache[groupId]?.let { cached ->
-                        groupDataCache[groupId] = cached.map { server ->
-                            if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
-                            else server.copy(testDelayMillis = 0L)
+            _uiState.update {
+                it.copy(
+                    isTesting = true,
+                    status = MainStatus.Testing
+                )
+            }
+            bulkTestJob = viewModelScope.launch {
+                withContext(ioDispatcher) {
+                    clearAllTestDelayResults(serverGuids)
+                    val resetGuids = serverGuids.toHashSet()
+                    cacheMutex.withLock {
+                        groupDataCache[groupId]?.let { cached ->
+                            groupDataCache[groupId] = cached.map { server ->
+                                if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
+                                else server.copy(testDelayMillis = 0L)
+                            }
                         }
                     }
                 }
+                sendMsg2TestService(message, request.id)
             }
-            sendMsg2TestService(message, request.id)
         }
     }
 
@@ -1131,6 +1279,7 @@ class MainViewModel(
         selectedGroupLoadJob?.cancel()
         reloadJob?.cancel()
         filterJob?.cancel()
+        groupFillJobs.values.forEach { it.cancel() }
         cancelAllPing()
         dataSource.close()
         super.onCleared()
@@ -1264,6 +1413,15 @@ class MainViewModel(
     companion object {
         private const val SEARCH_QUERY_KEY = "main_search_query"
         private const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+
+        /**
+         * SaeidNG: the servers of a group shown at once, so a large group is usable before the rest is read, see
+         * [loadGroupFirstPage].
+         */
+        private const val FIRST_PAGE_SIZE = 50
+
+        /** SaeidNG: the groups preloaded around the selected one at launch, see [setupGroupTab]. */
+        private const val NEIGHBOR_PRELOAD_COUNT = 2
 
         /**
          * PattNG: what becomes of a reading of a group numbered [number] when the one shown last is [lastShown], taken
