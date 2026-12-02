@@ -54,6 +54,7 @@ object TuicFmt : FmtBase() {
         config.security = AppConfig.TLS
         config.network = NetworkType.TUIC.type
         config.alpn = "h3"
+        config.insecure = false
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = getQueryParam(uri)
