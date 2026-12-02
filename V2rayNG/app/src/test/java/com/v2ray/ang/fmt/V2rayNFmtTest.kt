@@ -58,8 +58,8 @@ class V2rayNFmtTest {
             "sub",
         )
 
-        assertEquals(listOf("hy2", "trojan"), profiles.map { it.remarks })
-        assertEquals(listOf(EConfigType.HYSTERIA2, EConfigType.TROJAN), profiles.map { it.configType })
+        assertEquals(listOf("hy2", "tuic", "trojan"), profiles.map { it.remarks })
+        assertEquals(listOf(EConfigType.HYSTERIA2, EConfigType.TUIC, EConfigType.TROJAN), profiles.map { it.configType })
     }
 
     @Test

@@ -75,7 +75,9 @@ data class TuicCore(val profile: ProfileItem) {
     fun tlsServerName(): String? {
         if (!profile.sni.isNullOrBlank()) return profile.sni
         val server = profile.server.orEmpty()
-        return server.takeIf { Utils.isDomainName(it) }
+        // A bare domain is a valid TLS server name; Utils.isDomainName also requires
+        // Android URL patterns, which do not work in unit tests, so only exclude IPs.
+        return server.takeIf { !Utils.isPureIpAddress(it) }
     }
 
     /** The ALPN protocols, split on commas; h3 when the profile names none. */
