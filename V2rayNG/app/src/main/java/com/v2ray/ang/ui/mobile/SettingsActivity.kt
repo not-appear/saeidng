@@ -41,6 +41,7 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
+import com.v2ray.ang.ui.mobile.compose.IosSettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
@@ -86,6 +87,10 @@ fun SettingsScreen(
 ) {
     val scrollState = rememberScrollState()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    // SaeidNG: the iOS theme style renders the settings as iOS grouped cards, see
+    // IosSettingsGroupCard; the SaeidNG theme keeps the plain layout.
+    val currentThemeStyle by ThemeManager.themeStyle.collectAsStateWithLifecycle()
+    val isIos = currentThemeStyle == ThemeStyle.IOS
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
     val aetherListenPort by viewModel.aetherListenPort.collectAsStateWithLifecycle()
     var uiSettingsExpanded by rememberSaveable { mutableStateOf(true) }
@@ -219,6 +224,8 @@ fun SettingsScreen(
                 onExpandedChange = { uiSettingsExpanded = it }
             )
             if (uiSettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_speed_enabled),
                     summary = stringResource(R.string.summary_pref_speed_enabled),
@@ -290,6 +297,7 @@ fun SettingsScreen(
                         ThemeManager.setThemeStyle(ThemeStyle.fromString(it))
                     }
                 )
+                }
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -298,6 +306,8 @@ fun SettingsScreen(
                 onExpandedChange = { vpnSettingsExpanded = it }
             )
             if (vpnSettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_ipv6_enabled),
                     summary = stringResource(R.string.summary_pref_ipv6_enabled),
@@ -387,6 +397,7 @@ fun SettingsScreen(
                     keyboardNumber = true,
                     onValueChanged = { hevTunRwTimeout = it }
                 )
+                }
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -395,6 +406,8 @@ fun SettingsScreen(
                 onExpandedChange = { coreSettingsExpanded = it }
             )
             if (coreSettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_sniffing_enabled),
                     summary = stringResource(R.string.summary_pref_sniffing_enabled),
@@ -521,6 +534,7 @@ fun SettingsScreen(
                     value = hysteriaPortHoppingInterval,
                     onValueChanged = { hysteriaPortHoppingInterval = it }
                 )
+                }
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -529,6 +543,8 @@ fun SettingsScreen(
                 onExpandedChange = { observatorySettingsExpanded = it }
             )
             if (observatorySettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsEditItem(
                     title = stringResource(R.string.title_pref_observatory_least_ping_interval),
                     value = observatoryLeastPingInterval,
@@ -573,6 +589,7 @@ fun SettingsScreen(
                         }
                     }
                 )
+                }
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -581,6 +598,8 @@ fun SettingsScreen(
                 onExpandedChange = { advancedSettingsExpanded = it }
             )
             if (advancedSettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_is_booted),
                     summary = stringResource(R.string.summary_pref_is_booted),
@@ -622,6 +641,7 @@ fun SettingsScreen(
                     checked = autoSortAfterTest,
                     onCheckedChange = { autoSortAfterTest = it }
                 )
+                }
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -630,6 +650,8 @@ fun SettingsScreen(
                 onExpandedChange = { modeSettingsExpanded = it }
             )
             if (modeSettingsExpanded) {
+                // SaeidNG: the iOS theme style groups the items in an iOS card, see IosSettingsGroupCard.
+                IosSettingsGroupCard(isIos) {
                 SettingsListItem(
                     title = stringResource(R.string.title_mode),
                     entries = modeEntries,
@@ -669,6 +691,7 @@ fun SettingsScreen(
                         }
                     }
                 )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
