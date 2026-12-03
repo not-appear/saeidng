@@ -1216,6 +1216,64 @@ class MainViewModel(
         }
     }
 
+    // SaeidNG: tests only the selected server's delay through the test service, the
+    // same path that fills the per-server delays the iOS connection bar's ping pill
+    // shows. Unlike [testCurrentServerRealPing], which measures through the running
+    // service and does nothing while disconnected, this works while the service is
+    // stopped — the pill is tappable exactly then, so a tap must start a test.
+    fun testSelectedServerDelay() {
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        val selectedGuid = uiState.value.selectedGuid ?: return
+        // SaeidNG: waits for the group's background fill, so the selected server's row
+        // exists before its delay is reset, see [awaitGroupFullyLoaded].
+        viewModelScope.launch {
+            awaitGroupFullyLoaded(groupId)
+            val servers = currentServers()
+            if (servers.none { it.guid == selectedGuid }) return@launch
+            // SaeidNG: reset only the selected server's delay, so the pill shows "—"
+            // while its test runs; the rest of the group's delays stay as measured.
+            mutableServerGroupState(groupId).update { current ->
+                current.copy(
+                    servers = current.servers.map { server ->
+                        if (server.guid != selectedGuid || server.testDelayMillis == 0L) server
+                        else server.copy(testDelayMillis = 0L)
+                    },
+                    rows = current.rows.map { row ->
+                        if (row.guid != selectedGuid || row.testDelayMillis == 0L) row
+                        else row.copy(testDelayMillis = 0L)
+                    }
+                )
+            }
+            val request = testRequests.beginBulk(groupId)
+            val message = TestServiceMessage(
+                key = AppConfig.MSG_MEASURE_CONFIG_START,
+                subscriptionId = groupId,
+                serverGuids = listOf(selectedGuid)
+            )
+            _uiState.update {
+                it.copy(
+                    isTesting = true,
+                    status = MainStatus.Testing
+                )
+            }
+            bulkTestJob = viewModelScope.launch {
+                withContext(ioDispatcher) {
+                    clearAllTestDelayResults(listOf(selectedGuid))
+                    cacheMutex.withLock {
+                        groupDataCache[groupId]?.let { cached ->
+                            groupDataCache[groupId] = cached.map { server ->
+                                if (server.guid != selectedGuid || server.testDelayMillis == 0L) server
+                                else server.copy(testDelayMillis = 0L)
+                            }
+                        }
+                    }
+                }
+                sendMsg2TestService(message, request.id)
+            }
+        }
+    }
+
     private fun cancelPendingTestResults() {
         testResultFlushJob?.cancel()
         testResultFlushJob = null

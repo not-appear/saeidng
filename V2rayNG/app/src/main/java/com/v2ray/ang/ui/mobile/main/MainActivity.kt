@@ -216,6 +216,11 @@ open class MainActivity : HelperBaseComponentActivity() {
     private fun handleLayoutTestClick() {
         if (mainViewModel.uiState.value.isRunning) {
             mainViewModel.testCurrentServerRealPing()
+        } else {
+            // SaeidNG: the iOS connection bar's ping pill must test the current server
+            // even while disconnected — the real-ping path above only runs through the
+            // running service and silently does nothing otherwise.
+            mainViewModel.testSelectedServerDelay()
         }
     }
 
