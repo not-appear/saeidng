@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -132,6 +134,10 @@ fun IosMainScreen(
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
 
+        // SaeidNG: the Scaffold's content insets do not include the navigation bar,
+        // so the pager would run under it and its last row would be cut; pad the
+        // content above the navigation bar, the way the SaeidNG theme's floating
+        // bottom bar pads itself.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -141,6 +147,7 @@ fun IosMainScreen(
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     bottom = innerPadding.calculateBottomPadding()
                 )
+                .navigationBarsPadding()
         ) {
             IosConnectBar(
                 displayText = displayText,
@@ -228,9 +235,13 @@ private fun IosMainTopBar(
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val maxMenuHeight = LocalConfiguration.current.screenHeightDp.dp - statusBarHeight - navBarHeight - 20.dp
 
+    // SaeidNG: the top bar sits below the system status bar — Material3's TopAppBar
+    // pads itself that way, and this hand-rolled bar must do the same, or its icons
+    // draw under the status bar (the app draws edge to edge).
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .background(MaterialTheme.colorScheme.background)
     ) {
         Row(
