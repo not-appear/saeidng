@@ -37,7 +37,6 @@ import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.nullIfBlank
-import com.v2ray.ang.fmt.TuicFmt
 import com.v2ray.ang.util.JsonUtil
 
 class ServerUiState(
@@ -65,28 +64,6 @@ class ServerUiState(
     portHoppingInterval: String = "",
     bandwidthDown: String = "",
     bandwidthUp: String = "",
-    // SaeidNG: TUIC, normalized to a valid value in fromProfileItem, see TuicFmt.
-    tuicCongestionControl: String = "",
-    tuicUdpRelayMode: String = "",
-    // SaeidNG: AmneziaWG obfuscation, see AmneziaWgFmt.
-    awgJc: String = "",
-    awgJmin: String = "",
-    awgJmax: String = "",
-    awgS1: String = "",
-    awgS2: String = "",
-    awgS3: String = "",
-    awgS4: String = "",
-    awgH1: String = "",
-    awgH2: String = "",
-    awgH3: String = "",
-    awgH4: String = "",
-    awgI1: String = "",
-    awgI2: String = "",
-    awgI3: String = "",
-    awgI4: String = "",
-    awgI5: String = "",
-    // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
-    clashYaml: String = "",
     network: String = NetworkType.TCP.type,
     headerType: String = "none",
     mode: String = "",
@@ -180,28 +157,6 @@ class ServerUiState(
     var portHoppingInterval by mutableStateOf(portHoppingInterval)
     var bandwidthDown by mutableStateOf(bandwidthDown)
     var bandwidthUp by mutableStateOf(bandwidthUp)
-    // SaeidNG: TUIC congestion control and UDP relay mode, see TuicFmt.
-    var tuicCongestionControl by mutableStateOf(tuicCongestionControl)
-    var tuicUdpRelayMode by mutableStateOf(tuicUdpRelayMode)
-    // SaeidNG: AmneziaWG obfuscation, see AmneziaWgFmt.
-    var awgJc by mutableStateOf(awgJc)
-    var awgJmin by mutableStateOf(awgJmin)
-    var awgJmax by mutableStateOf(awgJmax)
-    var awgS1 by mutableStateOf(awgS1)
-    var awgS2 by mutableStateOf(awgS2)
-    var awgS3 by mutableStateOf(awgS3)
-    var awgS4 by mutableStateOf(awgS4)
-    var awgH1 by mutableStateOf(awgH1)
-    var awgH2 by mutableStateOf(awgH2)
-    var awgH3 by mutableStateOf(awgH3)
-    var awgH4 by mutableStateOf(awgH4)
-    var awgI1 by mutableStateOf(awgI1)
-    var awgI2 by mutableStateOf(awgI2)
-    var awgI3 by mutableStateOf(awgI3)
-    var awgI4 by mutableStateOf(awgI4)
-    var awgI5 by mutableStateOf(awgI5)
-    // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
-    var clashYaml by mutableStateOf(clashYaml)
     var network by mutableStateOf(network)
     var headerType by mutableStateOf(headerType)
     var mode by mutableStateOf(mode)
@@ -383,14 +338,6 @@ class ServerUiState(
         val isWireguard = configType == EConfigType.WIREGUARD
         val isMasque = configType == EConfigType.MASQUE
         val isHysteria2 = configType == EConfigType.HYSTERIA2
-        // SaeidNG: TUIC, see TuicFmt.
-        val isTuic = configType == EConfigType.TUIC
-        // SaeidNG: AnyTLS, see AnyTlsFmt.
-        val isAnyTls = configType == EConfigType.ANYTLS
-        // SaeidNG: AmneziaWG, see AmneziaWgFmt.
-        val isAmneziaWg = configType == EConfigType.AMNEZIAWG
-        // SaeidNG: Clash, see ClashFmt.
-        val isClash = configType == EConfigType.CLASH
         val isAether = configType == EConfigType.AETHER
         val isPsiphon = isAether && aetherPsiphon != AetherPsiphon.OFF.type
         val isTor = isAether && aetherTor != AetherTor.OFF.type
@@ -408,21 +355,18 @@ class ServerUiState(
                 else -> null
             },
             flow = if (isVless) flow else null,
-            // SaeidNG: the TUIC uuid lives in username, see TuicFmt.
-            username = if (isSocksOrHttp || isTuic) username else null,
-            secretKey = if (isWireguard || isMasque || isAmneziaWg) secretKey else null,
+            username = if (isSocksOrHttp) username else null,
+            secretKey = if (isWireguard || isMasque) secretKey else null,
             publicKey = when {
-                isWireguard || isMasque || isAmneziaWg -> publicKey
-                // SaeidNG: an AnyTLS profile's REALITY public key lives in publicKeyReality too, as a
-                // REALITY profile's does, though its security stays TLS, see AnyTlsFmt.
-                streamSecurity == REALITY || isAnyTls -> publicKeyReality
+                isWireguard || isMasque -> publicKey
+                streamSecurity == REALITY -> publicKeyReality
                 else -> null
             },
-            preSharedKey = if (isWireguard || isAmneziaWg) preSharedKey else null,
-            reserved = if (isWireguard || isAmneziaWg) reserved else null,
-            localAddress = if (isWireguard || isMasque || isAmneziaWg) localAddress else null,
-            mtu = if (isWireguard || isAmneziaWg) mtu.toIntOrNull() else null,
-            remoteDNS = if (isWireguard || isMasque || isAmneziaWg) remoteDNS else null,
+            preSharedKey = if (isWireguard) preSharedKey else null,
+            reserved = if (isWireguard) reserved else null,
+            localAddress = if (isWireguard || isMasque) localAddress else null,
+            mtu = if (isWireguard) mtu.toIntOrNull() else null,
+            remoteDNS = if (isWireguard || isMasque) remoteDNS else null,
             obfs = if (isHysteria2) obfs.nullIfBlank() else null,
             obfsPassword = if (isHysteria2) obfsPassword else null,
             minPacketSize = if (isHysteria2) minPacketSize.nullIfBlank() else null,
@@ -431,27 +375,6 @@ class ServerUiState(
             portHoppingInterval = if (isHysteria2) portHoppingInterval else null,
             bandwidthDown = if (isHysteria2) bandwidthDown else null,
             bandwidthUp = if (isHysteria2) bandwidthUp else null,
-            tuicCongestionControl = if (isTuic) tuicCongestionControl.nullIfBlank() else null,
-            tuicUdpRelayMode = if (isTuic) tuicUdpRelayMode.nullIfBlank() else null,
-            // SaeidNG: AmneziaWG obfuscation, see AmneziaWgFmt.
-            awgJc = if (isAmneziaWg) awgJc.nullIfBlank() else null,
-            awgJmin = if (isAmneziaWg) awgJmin.nullIfBlank() else null,
-            awgJmax = if (isAmneziaWg) awgJmax.nullIfBlank() else null,
-            awgS1 = if (isAmneziaWg) awgS1.nullIfBlank() else null,
-            awgS2 = if (isAmneziaWg) awgS2.nullIfBlank() else null,
-            awgS3 = if (isAmneziaWg) awgS3.nullIfBlank() else null,
-            awgS4 = if (isAmneziaWg) awgS4.nullIfBlank() else null,
-            awgH1 = if (isAmneziaWg) awgH1.nullIfBlank() else null,
-            awgH2 = if (isAmneziaWg) awgH2.nullIfBlank() else null,
-            awgH3 = if (isAmneziaWg) awgH3.nullIfBlank() else null,
-            awgH4 = if (isAmneziaWg) awgH4.nullIfBlank() else null,
-            awgI1 = if (isAmneziaWg) awgI1.nullIfBlank() else null,
-            awgI2 = if (isAmneziaWg) awgI2.nullIfBlank() else null,
-            awgI3 = if (isAmneziaWg) awgI3.nullIfBlank() else null,
-            awgI4 = if (isAmneziaWg) awgI4.nullIfBlank() else null,
-            awgI5 = if (isAmneziaWg) awgI5.nullIfBlank() else null,
-            // SaeidNG: the Clash YAML, kept only for a Clash profile, see ClashFmt.
-            clashYaml = if (isClash) clashYaml.nullIfBlank() else null,
             network = network,
             headerType = headerType,
             mode = mode.nullIfBlank(),
@@ -550,7 +473,7 @@ class ServerUiState(
                 remarks = initialConfig.remarks,
                 address = initialConfig.server ?: "",
                 port = initialConfig.serverPort
-                    ?: if (initialConfig.configType == EConfigType.AETHER || initialConfig.configType == EConfigType.CLASH) "" else DEFAULT_PORT.toString(),
+                    ?: if (initialConfig.configType == EConfigType.AETHER) "" else DEFAULT_PORT.toString(),
                 password = initialConfig.password ?: "",
                 method = initialConfig.method ?: "",
                 flow = initialConfig.flow ?: "",
@@ -571,28 +494,6 @@ class ServerUiState(
                 portHoppingInterval = initialConfig.portHoppingInterval ?: "",
                 bandwidthDown = initialConfig.bandwidthDown ?: "",
                 bandwidthUp = initialConfig.bandwidthUp ?: "",
-                // SaeidNG: TUIC, normalized so the dropdowns always hold one of their own values.
-                tuicCongestionControl = initialConfig.tuicCongestionControl?.takeIf { it in TuicFmt.CONGESTION_CONTROLS } ?: "cubic",
-                tuicUdpRelayMode = initialConfig.tuicUdpRelayMode?.takeIf { it in TuicFmt.UDP_RELAY_MODES } ?: "native",
-                // SaeidNG: AmneziaWG obfuscation, see AmneziaWgFmt.
-                awgJc = initialConfig.awgJc ?: "",
-                awgJmin = initialConfig.awgJmin ?: "",
-                awgJmax = initialConfig.awgJmax ?: "",
-                awgS1 = initialConfig.awgS1 ?: "",
-                awgS2 = initialConfig.awgS2 ?: "",
-                awgS3 = initialConfig.awgS3 ?: "",
-                awgS4 = initialConfig.awgS4 ?: "",
-                awgH1 = initialConfig.awgH1 ?: "",
-                awgH2 = initialConfig.awgH2 ?: "",
-                awgH3 = initialConfig.awgH3 ?: "",
-                awgH4 = initialConfig.awgH4 ?: "",
-                awgI1 = initialConfig.awgI1 ?: "",
-                awgI2 = initialConfig.awgI2 ?: "",
-                awgI3 = initialConfig.awgI3 ?: "",
-                awgI4 = initialConfig.awgI4 ?: "",
-                awgI5 = initialConfig.awgI5 ?: "",
-                // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
-                clashYaml = initialConfig.clashYaml ?: "",
                 network = initialConfig.network ?: NetworkType.TCP.type,
                 headerType = initialConfig.headerType ?: "none",
                 mode = initialConfig.mode ?: "",

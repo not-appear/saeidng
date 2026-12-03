@@ -2,13 +2,9 @@ package com.v2ray.ang.service
 
 import android.content.Context
 import com.v2ray.ang.core.AetherDelayTester
-import com.v2ray.ang.core.AmneziaWgDelayTester
-import com.v2ray.ang.core.AnyTlsDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
-import com.v2ray.ang.core.MihomoDelayTester
-import com.v2ray.ang.core.TuicDelayTester
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.entities.ProfileEntry
 import com.v2ray.ang.enums.EConfigType
@@ -128,27 +124,6 @@ class RealPingWorkerService(
         if (config.configType == EConfigType.AETHER && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
             return AetherDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
-        // SaeidNG: a TUIC profile is measured through its core alone, as an Aether profile is,
-        // unless its subscription chains it with other hops.
-        if (config.configType == EConfigType.TUIC && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return TuicDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
-        }
-        // SaeidNG: an AnyTLS profile is measured through its core alone, as a TUIC profile is,
-        // unless its subscription chains it with other hops.
-        if (config.configType == EConfigType.ANYTLS && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return AnyTlsDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
-        }
-        // SaeidNG: an AmneziaWG profile is measured through its core alone, as an AnyTLS profile is,
-        // unless its subscription chains it with other hops. The core is unsupported for now, so
-        // the tester reports UNTESTED; see AmneziaWgDelayTester.
-        if (config.configType == EConfigType.AMNEZIAWG && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return AmneziaWgDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
-        }
-        // SaeidNG: a Clash profile is measured through its core alone, as an AmneziaWG profile is,
-        // unless its subscription chains it with other hops.
-        if (config.configType == EConfigType.CLASH && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
-            return MihomoDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
-        }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
@@ -166,58 +141,9 @@ class RealPingWorkerService(
                 }
             }
         }
-        // SaeidNG: the configuration reaches the internet through a TUIC outbound, so it is
-        // measured behind that core, as an Aether configuration is: the live session, or a test
-        // core on the same port, which its TUIC outbounds dial either way.
-        val tuic = configResult.tuicCore
-        if (tuic != null) {
-            return TuicDelayTester.measureVia(context, guid, tuic) { _, _ ->
-                RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-                }
-            }
-        }
-        // SaeidNG: the configuration reaches the internet through an AnyTLS outbound, so it is
-        // measured behind that core, as a TUIC configuration is: the live session, or a test
-        // core on the same port, which its AnyTLS outbounds dial either way.
-        val anyTls = configResult.anyTlsCore
-        if (anyTls != null) {
-            return AnyTlsDelayTester.measureVia(context, guid, anyTls) { _, _ ->
-                RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-                }
-            }
-        }
-        // SaeidNG: the configuration reaches the internet through an AmneziaWG outbound, so it is
-        // measured behind that core, as an AnyTLS configuration is: the live session, or a test
-        // core on the same port, which its AmneziaWG outbounds dial either way. The core is
-        // unsupported for now, so the tester reports UNTESTED; see AmneziaWgDelayTester.
-        val amneziaWg = configResult.amneziaWgCore
-        if (amneziaWg != null) {
-            return AmneziaWgDelayTester.measureVia(context, guid, amneziaWg) { _, _ ->
-                RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-                }
-            }
-        }
-        // SaeidNG: the configuration reaches the internet through a Mihomo outbound, so it is
-        // measured behind that core, as an AmneziaWG configuration is: the live session, or a test
-        // core on the same port, which its Clash outbounds dial either way.
-        val mihomo = configResult.mihomoCore
-        if (mihomo != null) {
-            return MihomoDelayTester.measureVia(context, guid, mihomo) { _, _ ->
-                RealPingExecutionLimiter.run(config.configType) {
-                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
-                }
-            }
-        }
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
-            // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
-            && config.configType != EConfigType.TUIC
-            // SaeidNG: AmneziaWG is WireGuard/UDP, so a TCP connect to its port tells nothing, as for WireGuard.
-            && config.configType != EConfigType.AMNEZIAWG
             && config.alpn?.startsWith("h3") != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
@@ -245,10 +171,6 @@ class RealPingWorkerService(
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
-            // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
-            && config.configType != EConfigType.TUIC
-            // SaeidNG: AmneziaWG is WireGuard/UDP, so a TCP connect to its port tells nothing, as for WireGuard.
-            && config.configType != EConfigType.AMNEZIAWG
             && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
