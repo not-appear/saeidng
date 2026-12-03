@@ -48,6 +48,7 @@
     <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
     <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
     <string name="menu_item_import_config_manually_amneziawg">Add [AmneziaWG]</string>
+    <string name="menu_item_import_config_manually_clash">Add [Clash (Mihomo)]</string>
     <string name="menu_item_import_config_manually_masque">Add [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Are you sure you want to delete all profiles currently shown?</string>
     <string name="confirm_delete_duplicate_profiles">Are you sure you want to delete all duplicate profiles currently shown?</string>
@@ -741,6 +742,12 @@
     <string name="tuic_core_not_listening">The TUIC core did not start</string>
     <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
     <string name="amneziawg_core_not_listening">The AmneziaWG core did not start</string>
+    <string name="clash_unsupported_abi">The Clash core is not available for this device</string>
+    <string name="clash_core_stopped">The Clash core stopped running</string>
+    <string name="clash_core_not_listening">The Clash core did not start</string>
+    <string name="server_lab_clash_yaml">Clash YAML config</string>
+    <string name="clash_yaml_hint">Paste the whole Clash YAML config here (proxies, proxy-groups, rules)</string>
+    <string name="clash_invalid_yaml">Paste a Clash YAML config (it needs a proxies: section)</string>
     <string name="aether_core_stopped_no_ech_key">The Aether core stopped: ECH is on, but no usable ECH key was found. Without one, the server name would have gone out in the clear.</string>
     <string name="aether_core_stopped_chain_ended">Tor or Psiphon inside the Aether tunnel ended, so the connection was stopped: %1$s</string>
     <string name="aether_core_connecting">The Aether core is still connecting</string>

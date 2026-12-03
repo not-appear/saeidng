@@ -41,6 +41,7 @@ import com.v2ray.ang.ui.mobile.server.ServerHysteria2Activity
 import com.v2ray.ang.ui.mobile.server.ServerMasqueActivity
 import com.v2ray.ang.ui.mobile.server.ServerAmneziaWgActivity
 import com.v2ray.ang.ui.mobile.server.ServerAnyTlsActivity
+import com.v2ray.ang.ui.mobile.server.ServerClashActivity
 import com.v2ray.ang.ui.mobile.server.ServerTuicActivity
 import com.v2ray.ang.ui.mobile.server.ServerProxyChainActivity
 import com.v2ray.ang.ui.mobile.server.ServerShadowsocksActivity
@@ -252,6 +253,8 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.ANYTLS.value -> Intent(this, ServerAnyTlsActivity::class.java)
             // SaeidNG: AmneziaWG, see ServerAmneziaWgActivity.
             EConfigType.AMNEZIAWG.value -> Intent(this, ServerAmneziaWgActivity::class.java)
+            // SaeidNG: Clash, see ServerClashActivity.
+            EConfigType.CLASH.value -> Intent(this, ServerClashActivity::class.java)
             EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
             EConfigType.AETHER.value -> Intent(this, ServerAetherActivity::class.java)
             else -> Intent(this, ServerHttpActivity::class.java).apply {
@@ -303,6 +306,8 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.ANYTLS -> ServerAnyTlsActivity::class.java
             // SaeidNG: AmneziaWG, see ServerAmneziaWgActivity.
             EConfigType.AMNEZIAWG -> ServerAmneziaWgActivity::class.java
+            // SaeidNG: Clash, see ServerClashActivity.
+            EConfigType.CLASH -> ServerClashActivity::class.java
             EConfigType.MASQUE -> ServerMasqueActivity::class.java
             EConfigType.AETHER -> ServerAetherActivity::class.java
             else -> ServerHttpActivity::class.java

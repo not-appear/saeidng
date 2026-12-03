@@ -17,6 +17,7 @@ import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.AetherFmt
 import com.v2ray.ang.fmt.AmneziaWgFmt
 import com.v2ray.ang.fmt.AnyTlsFmt
+import com.v2ray.ang.fmt.ClashFmt
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
@@ -192,6 +193,8 @@ object AngConfigManager {
                 EConfigType.AMNEZIAWG -> AmneziaWgFmt.toUri(config)
                 EConfigType.MASQUE -> MasqueFmt.toUri(config)
                 EConfigType.AETHER -> AetherFmt.toUri(config)
+                // SaeidNG: Clash, shared as its raw YAML: a Clash profile has no link form, see ClashFmt.
+                EConfigType.CLASH -> ClashFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {
@@ -354,6 +357,27 @@ object AngConfigManager {
      */
     private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
         if (server == null) {
+            return 0
+        }
+        // SaeidNG: a Clash YAML configuration, pasted as text or read from a .yaml/.yml file,
+        // see ClashFmt. It goes first: a Clash YAML is not JSON, so the JSON branches below
+        // would only fail on it.
+        if (ClashFmt.isClashYaml(server)) {
+            try {
+                val config = ClashFmt.parse(server) ?: return 0
+                config.subscriptionId = subid
+                config.description = generateDescription(config)
+                commitProfiles(
+                    configs = listOf(ParsedProfile(config)),
+                    subid = subid,
+                    append = append,
+                )
+                return 1
+            } catch (e: ProfileStorageException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to parse Clash YAML config", e)
+            }
             return 0
         }
         if (server.contains("inbounds")
