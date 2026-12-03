@@ -71,7 +71,8 @@ object CoreConfigManager {
             return toConfigResult(
                 context, configContext, v2rayConfig, core,
                 TuicCore.ofOutbounds(configContext.resolvedOutbounds),
-                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds)
+                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds),
+                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds)
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
@@ -124,7 +125,8 @@ object CoreConfigManager {
             return toConfigResult(
                 context, configContext, v2rayConfig, core,
                 TuicCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
-                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds.take(1))
+                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
+                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds.take(1))
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
@@ -626,6 +628,8 @@ object CoreConfigManager {
         tuicCore: TuicCore? = null,
         // SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound.
         anyTlsCore: AnyTlsCore? = null,
+        // SaeidNG: the AmneziaWG core the configuration runs on, when it has an AmneziaWG outbound.
+        amneziaWgCore: AmneziaWgCore? = null,
     ): ConfigResult {
         v2rayConfig.aetherCommand = core?.command
         // PattNG: the ECH outbounds of the profiles get their tags and go after every other outbound, as written
@@ -652,6 +656,8 @@ object CoreConfigManager {
             tuicCore = tuicCore,
             // SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound.
             anyTlsCore = anyTlsCore,
+            // SaeidNG: the AmneziaWG core the configuration runs on, when it has an AmneziaWG outbound.
+            amneziaWgCore = amneziaWgCore,
         )
     }
 

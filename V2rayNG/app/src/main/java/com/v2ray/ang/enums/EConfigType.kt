@@ -22,6 +22,8 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     AETHER(500, AppConfig.AETHER),
     // SaeidNG: AnyTLS, a fork-only type like AETHER (501); its core is sing-box, see AnyTlsCoreManager.
     ANYTLS(501, AppConfig.ANYTLS),
+    // SaeidNG: AmneziaWG, a fork-only type like AnyTLS (502); its core is sing-box with with_awg, see AmneziaWgCoreManager.
+    AMNEZIAWG(502, AppConfig.AMNEZIAWG),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM),
     CUSTOM_OUTBOUND(103, AppConfig.CUSTOM);

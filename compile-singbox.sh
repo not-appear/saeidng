@@ -7,7 +7,21 @@ __dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Builds the sing-box core the app runs for a TUIC profile. Xray-core has no TUIC
 # outbound, so a TUIC profile's traffic goes through sing-box instead: sing-box dials the
 # TUIC server over QUIC and serves a SOCKS inbound on the loopback, which the profile's
-# Xray outbound dials, see TuicCoreManager.
+# Xray outbound dials, see TuicCoreManager. The same core also carries the AnyTLS
+# profiles (AnyTlsCoreManager, on port 10830) and, once it has AmneziaWG, the
+# AmneziaWG profiles (AmneziaWgCoreManager, on port 10831).
+#
+# SaeidNG: AmneziaWG is NOT in this build. Upstream sing-box has no AmneziaWG; it
+# needs the `with_awg` build tag, available only in the sing-box-lx fork
+# (helloworld1479/sing-box-lx), whose releases are based on sing-box
+# v1.14.0-alpha/beta, NOT the stable v1.14.7 pinned here. Switching the core to that
+# fork now would downgrade the core under the TUIC path, whose first real test is
+# still pending, so the switch was deliberately NOT made. To enable AmneziaWG later:
+# clone the fork with --recurse-submodules (with_awg lives in the
+# Leadaxe/wireguard-go submodule), build it with `make -f Makefile.lx lx-build`,
+# validate the configuration AmneziaWgCore writes with `sing-box check -c`, and flip
+# AmneziaWgCoreManager.SUPPORTED to true. Do not bump SINGBOX_VERSION to an
+# alpha/beta for this; the fork is a separate source from the pinned stable release.
 #
 # The binary is a static GOOS=linux build, the way the Psiphon client is built in
 # compile-psiphon.sh: a GOOS=android build needs cgo and the NDK, while a
