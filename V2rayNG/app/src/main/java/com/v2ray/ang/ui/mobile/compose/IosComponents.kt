@@ -2,13 +2,9 @@ package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -19,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -31,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,23 +32,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
@@ -222,16 +214,17 @@ private fun PowerMark(
 
 /**
  * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded
- * track whose selected segment is a raised card. The segments share the track's width
- * fairly (equal shares when they all fit, like iOS's segmented control); when they
- * genuinely cannot fit, they keep their natural width and the track scrolls
- * horizontally, with the selected segment scrolled into view.
+ * track whose selected segment is a raised card. The control NEVER scrolls and NEVER
+ * lets a segment overflow: every segment gets exactly an equal share of the track
+ * width (measured by IosSegmentsLayout), and a long group name ellipsizes inside its
+ * own segment instead of pushing anything out — the way a real iOS segmented control
+ * behaves.
  *
- * The layout is measured, not weighted: the previous weighted Row made the segments
- * invisible on Saeid's device — the track rendered as a bare grey bar, no names and no
- * selected card — so the segments are now measured with fixed widths, the way
- * upstream's own tab bar lays its group tabs out (see EqualOrNaturalTabsLayout). A long
- * group name ellipsizes inside its segment.
+ * Two earlier attempts failed on Saeid's device and are deliberately NOT repeated:
+ * a scrolling LazyRow clamped part-way and left the first item half-cut, and a
+ * weighted Row collapsed its segments to zero width (the track rendered as a bare
+ * grey bar). The segments are therefore measured with fixed widths by a custom
+ * Layout, never a weight and never a scroll.
  */
 @Composable
 fun IosSegmentedControl(
@@ -242,8 +235,8 @@ fun IosSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    // SaeidNG: the track is a plain clipped container; the scroll lives inside it so the
-    // segments can never bleed past the rounded frame.
+    // SaeidNG: the track is a plain clipped container with no scrolling anywhere
+    // inside it, so the segments can never bleed past the rounded frame.
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -251,23 +244,17 @@ fun IosSegmentedControl(
             .clip(RoundedCornerShape(12.dp))
             .background(colors.surfaceContainerHigh)
             .padding(2.dp)
+            .clipToBounds()
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val availablePx = constraints.maxWidth
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState())
-            ) {
-                IosSegmentsLayout(availablePx = availablePx) {
-                    groups.forEachIndexed { index, group ->
-                        key(group.id) {
-                            IosSegment(
-                                group = group,
-                                selected = index == selectedIndex,
-                                mainViewModel = mainViewModel,
-                                onTabClick = { onTabClick(index) }
-                            )
-                        }
-                    }
+        IosSegmentsLayout {
+            groups.forEachIndexed { index, group ->
+                key(group.id) {
+                    IosSegment(
+                        group = group,
+                        selected = index == selectedIndex,
+                        mainViewModel = mainViewModel,
+                        onTabClick = { onTabClick(index) }
+                    )
                 }
             }
         }
@@ -275,67 +262,54 @@ fun IosSegmentedControl(
 }
 
 /**
- * SaeidNG: lays the segments out in a row. If every segment fits in an equal share of
- * [availablePx] they all get that share; otherwise, if they still fit together, the
- * spare space is spread evenly; otherwise they keep their natural width (the parent
- * scrolls). Modelled on upstream's EqualOrNaturalTabsLayout, which lays the SaeidNG
- * theme's group tabs out the same way. Every segment is measured with a fixed width,
- * never a weight, and never narrower than 48 dp, so a segment cannot collapse to zero
- * and its name cannot vanish; a single very long name is capped at half the track and
- * ellipsizes inside its segment.
+ * SaeidNG: lays the segments out in one row that ALWAYS fits the track — no scrolling,
+ * no natural widths, no weight. Every segment gets exactly an equal share of the
+ * track width: the width is divided evenly and the leftover pixels go one each to
+ * the first segments, so the slots add up to precisely the track width — no gap and
+ * no overflow. A segment's height is the tallest segment's intrinsic height at its
+ * slot width. Works for any number of groups.
  */
 @Composable
 private fun IosSegmentsLayout(
-    availablePx: Int,
     content: @Composable () -> Unit
 ) {
-    Layout(content = content) { measurables, _ ->
+    Layout(content = content) { measurables, constraints ->
         if (measurables.isEmpty()) return@Layout layout(0, 0) {}
 
-        val spacingPx = 2.dp.roundToPx()
         val count = measurables.size
-        val gapsPx = spacingPx * (count - 1)
-        val minWidthPx = 48.dp.roundToPx()
-        val maxWidthPx = (availablePx / 2).coerceAtLeast(minWidthPx)
-        // SaeidNG: the segment height is the tallest segment's intrinsic height, so a
-        // larger font still fits; the width is then measured at that height.
-        val height = measurables.maxOf {
-            it.maxIntrinsicHeight(availablePx.coerceAtLeast(1))
-        }.coerceAtLeast(1)
-        val natural = measurables.map {
-            it.maxIntrinsicWidth(height).coerceIn(minWidthPx, maxWidthPx)
-        }
-        val equalShare = (availablePx - gapsPx) / count
-        val widths = when {
-            availablePx <= 0 -> natural
-            natural.all { it <= equalShare } -> List(count) { equalShare }
-            natural.sum() + gapsPx <= availablePx -> {
-                val extra = (availablePx - gapsPx - natural.sum()) / count
-                natural.map { it + extra }
-            }
-            else -> natural
-        }
+        // SaeidNG: the track is fillMaxWidth, so maxWidth is finite; the fallback only
+        // guards against an unbounded parent, where equal shares of the intrinsic
+        // widths still fit by construction.
+        val availablePx = constraints.maxWidth.takeIf { it != Constraints.Infinity }
+            ?: measurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+        // SaeidNG: split the width exactly — a base share plus one leftover pixel
+        // each for the first segments, so the slots sum to precisely the track width.
+        val base = availablePx / count
+        val remainder = availablePx % count
+        val widths = List(count) { i -> base + if (i < remainder) 1 else 0 }
+        val height = measurables.mapIndexed { i, measurable ->
+            measurable.maxIntrinsicHeight(widths[i])
+        }.maxOrNull()?.coerceAtLeast(1) ?: 1
 
         val placeables = measurables.mapIndexed { i, measurable ->
             measurable.measure(Constraints.fixed(widths[i], height))
         }
-        layout(widths.sum() + gapsPx, height) {
+        layout(availablePx, height) {
             var x = 0
             placeables.forEach { placeable ->
                 placeable.placeRelative(x, 0)
-                x += placeable.width + spacingPx
+                x += placeable.width
             }
         }
     }
 }
 
 /**
- * SaeidNG: one segment of the iOS segmented control — a raised card when selected, a plain
- * tappable row otherwise. The selected segment scrolls itself into view, with a margin so
- * it never ends up flush against the track's rounded edge, the way upstream's tab bar
- * does. The segment is measured by IosSegmentsLayout with a fixed width, never a weight.
+ * SaeidNG: one segment of the iOS segmented control. The slot is exactly the
+ * segment's equal share of the track (measured by IosSegmentsLayout). The selected
+ * segment is a raised card inset 2 dp inside its slot, so it never touches the
+ * track's rounded edge; an unselected segment is plain text on the track.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IosSegment(
     group: GroupMapItem,
@@ -350,59 +324,50 @@ private fun IosSegment(
     val servers by serverFlow.collectAsStateWithLifecycle()
     // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
     val count = if (group.id.isEmpty()) 0 else servers.size
-    val bringIntoView = remember { BringIntoViewRequester() }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val marginPx = with(LocalDensity.current) { 12.dp.toPx() }
-    // SaeidNG: bring the selected segment in with room around it, so its raised card
-    // never ends up flush against the track's rounded edge.
-    LaunchedEffect(selected, size) {
-        if (selected && size != IntSize.Zero) {
-            bringIntoView.bringIntoView(
-                Rect(-marginPx, 0f, size.width + marginPx, size.height.toFloat())
-            )
-        }
-    }
-    if (selected) {
-        Surface(
-            modifier = Modifier
-                .bringIntoViewRequester(bringIntoView)
-                .onSizeChanged { size = it },
-            onClick = onTabClick,
-            shape = RoundedCornerShape(10.dp),
-            color = colors.surface,
-            shadowElevation = 2.dp
-        ) {
-            // SaeidNG: the inner Box fills the Surface so the name stays centred in the
-            // segment's fixed width; fillMaxSize only delegates intrinsic measurement to
-            // its child, so the layout's width measurement is unaffected.
+    // SaeidNG: the slot fills the segment's exact share; the selected card is inset
+    // 2 dp inside it, so the card never touches the track's rounded edge.
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Surface(
+                modifier = Modifier
+                    .padding(2.dp)
+                    .fillMaxSize(),
+                onClick = onTabClick,
+                shape = RoundedCornerShape(10.dp),
+                color = colors.surface,
+                shadowElevation = 2.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IosSegmentContent(
+                        remarks = group.remarks,
+                        count = count,
+                        selected = true
+                    )
+                }
+            }
+        } else {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onTabClick() }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 IosSegmentContent(
                     remarks = group.remarks,
                     count = count,
-                    selected = true
+                    selected = false
                 )
             }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .bringIntoViewRequester(bringIntoView)
-                .onSizeChanged { size = it }
-                .clip(RoundedCornerShape(10.dp))
-                .clickable { onTabClick() }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            IosSegmentContent(
-                remarks = group.remarks,
-                count = count,
-                selected = false
-            )
         }
     }
 }
@@ -410,32 +375,32 @@ private fun IosSegment(
 @Composable
 private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
-    // SaeidNG: no fillMaxWidth here — the segment is measured at a fixed width by
-    // IosSegmentsLayout, and the content is centred inside it by its parent Box, so a
-    // fill would only distort the intrinsic width the layout measures from.
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = remarks,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (count > 0) {
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) colors.primary else colors.onSurfaceVariant
-            )
-        }
-    }
+    // SaeidNG: one Text, not a Row, so a narrow slot ellipsizes the label from the
+    // end instead of a Row squeezing the count off the edge — the name, the important
+    // part, stays visible and the count shortens first.
+    Text(
+        text = buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant
+                )
+            ) { append(remarks) }
+            if (count > 0) {
+                append(" ")
+                withStyle(
+                    SpanStyle(
+                        fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                        color = if (selected) colors.primary else colors.onSurfaceVariant
+                    )
+                ) { append(count.toString()) }
+            }
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /**
