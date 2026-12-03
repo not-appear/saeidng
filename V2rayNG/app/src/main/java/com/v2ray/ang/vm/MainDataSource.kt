@@ -49,6 +49,9 @@ interface MainDataSource : Closeable {
     fun removeInvalidServersInGroup(groupId: String): Int
 
     fun clearAllTestDelayResults(guids: List<String>)
+    // SaeidNG: stores one server's measured delay, the same value the test service
+    // persists for its results, so a later group read shows it.
+    fun recordServerTestDelay(guid: String, delayMillis: Long)
     fun sortByTestResultsForSub(subId: String)
     fun getSubsList(): List<String>
 

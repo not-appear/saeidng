@@ -180,6 +180,11 @@ class MainRepository(
     override fun clearAllTestDelayResults(guids: List<String>) =
         MmkvManager.clearAllTestDelayResults(guids)
 
+    // SaeidNG: stores one server's measured delay, the same value the test service
+    // persists for its results.
+    override fun recordServerTestDelay(guid: String, delayMillis: Long) =
+        MmkvManager.encodeServerTestDelayMillis(guid, delayMillis)
+
     override fun sortByTestResultsForSub(subId: String) {
         AngConfigManager.sortByTestResultsForSub(subId)
     }

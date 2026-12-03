@@ -234,6 +234,11 @@ class MainViewModel(
                 // PattNG: the delay, then the IP lookup, of this request only; a late reply to an older one changes nothing.
                 if (!uiState.value.isRunning || !testRequests.answerCurrent(event.requestId)) return
                 _uiState.update { it.copy(isTesting = testRequests.isTesting, status = MainStatus.ConnectionTest(event.result)) }
+                // SaeidNG: the connected real-ping result must also reach the iOS ping
+                // pill, which reads the selected server's stored testDelayMillis — the
+                // old code only showed it in the status text, so the pill stayed "—"
+                // after a measured test.
+                recordCurrentServerDelay(event.result.delayMillis)
             }
 
             is MainServiceEvent.MeasureConfigSuccess -> {
@@ -1302,6 +1307,32 @@ class MainViewModel(
         val requestId = testRequests.beginCurrent()
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
         testCurrentServerRealPingService(requestId)
+    }
+
+    // SaeidNG: stores a connected real-ping result the way the test-service
+    // results are stored, so the iOS ping pill shows it: the selected server's
+    // own group state (what the pill reads now), the group cache, and the
+    // persisted delay (what a later group read shows). A failed test stores the
+    // negative delay, which the pill shows in red; the second reply to the same
+    // request carries the same delay, so storing it again changes nothing.
+    private fun recordCurrentServerDelay(delayMillis: Long) {
+        val guid = uiState.value.selectedGuid ?: return
+        val groupId = selectedServerGroupId() ?: return
+        val updates = mapOf(guid to delayMillis)
+        mutableServerGroupState(groupId).update { current ->
+            current.copy(
+                servers = applyTestDelayResults(current.servers, updates),
+                rows = applyTestDelayResultsToRows(current.rows, updates),
+            )
+        }
+        viewModelScope.launch(ioDispatcher) {
+            dataSource.recordServerTestDelay(guid, delayMillis)
+            cacheMutex.withLock {
+                groupDataCache[groupId]?.let { cached ->
+                    groupDataCache[groupId] = applyTestDelayResults(cached, updates)
+                }
+            }
+        }
     }
 
     private fun onTestsFinished(requestId: String) {
