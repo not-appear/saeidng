@@ -60,11 +60,17 @@ fun MainScreen(
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
-    // SaeidNG: the selected server's measured delay for the iOS connection bar.
-    val selectedGroupState by remember(uiState.selectedGroupId) {
-        mainViewModel.serverGroupState(uiState.selectedGroupId)
+    // SaeidNG: the selected server's measured delay for the iOS connection bar. The
+    // selected server may live in a group other than the one on screen, so read its
+    // own group's rows — reading the displayed group's rows shows "—" and hides a
+    // measured delay whenever the groups differ.
+    val selectedServerGroupId = remember(selectedGuid, groups) {
+        mainViewModel.selectedServerGroupId()
+    }
+    val selectedServerGroupState by remember(selectedServerGroupId) {
+        mainViewModel.serverGroupState(selectedServerGroupId ?: uiState.selectedGroupId)
     }.collectAsStateWithLifecycle()
-    val selectedServerDelayMillis = selectedGroupState.rows
+    val selectedServerDelayMillis = selectedServerGroupState.rows
         .firstOrNull { it.guid == selectedGuid }?.testDelayMillis ?: 0L
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
