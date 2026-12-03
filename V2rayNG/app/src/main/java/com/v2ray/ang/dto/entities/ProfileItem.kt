@@ -100,6 +100,9 @@ data class ProfileItem(
     var maxPacketSize: String? = null,
     var portHopping: String? = null,
     var portHoppingInterval: String? = null,
+    // SaeidNG: the raw Clash YAML configuration of a Clash profile, as imported, see
+    // ClashFmt; the Mihomo core runs it, see MihomoCore. Null for every other type.
+    var clashYaml: String? = null,
     @Deprecated("Use pinnedCA256")
     var pinSHA256: String? = null,
     var bandwidthDown: String? = null,
