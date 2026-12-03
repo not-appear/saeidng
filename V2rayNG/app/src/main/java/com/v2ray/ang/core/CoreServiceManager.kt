@@ -307,7 +307,7 @@ object CoreServiceManager {
         // message, before anything starts.
         val amneziaWg = result.amneziaWgCore
         if (amneziaWg != null && !AmneziaWgCoreManager.isSupported(service)) {
-            throw StartFailure(service.getString(R.string.amneziawg_unsupported_core))
+            throw StartFailure(service.getString(R.string.amneziawg_unsupported_abi))
         }
         if (amneziaWg != null) {
             amneziaWgExitHandled = false
