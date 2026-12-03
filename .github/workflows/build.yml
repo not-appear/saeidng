@@ -166,6 +166,28 @@ jobs:
         path: ${{ github.workspace }}/libs-singbox
         key: singbox-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('compile-singbox.sh') }}
 
+    # SaeidNG: a Clash profile runs through Mihomo, a core of its own: Xray-core has no Clash
+    # support, so a Clash profile's traffic goes through Mihomo, which the app ships beside the
+    # core as libmihomo.so; see compile-mihomo.sh and MihomoCoreManager.
+    - name: Restore cached mihomo
+      id: cache-mihomo-restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ github.workspace }}/libs-mihomo
+        key: mihomo-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('compile-mihomo.sh') }}
+
+    - name: Build mihomo
+      if: steps.cache-mihomo-restore.outputs.cache-hit != 'true'
+      run: |
+        bash compile-mihomo.sh
+
+    - name: Save mihomo
+      if: steps.cache-mihomo-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ github.workspace }}/libs-mihomo
+        key: mihomo-${{ runner.os }}-${{ env.GO_VERSION }}-${{ hashFiles('compile-mihomo.sh') }}
+
     - name: Stage the native libraries
       run: |
         cp -r ${{ github.workspace }}/libs ${{ github.workspace }}/V2rayNG/app
@@ -173,6 +195,7 @@ jobs:
         cp -r ${{ github.workspace }}/libs-psiphon/. ${{ github.workspace }}/V2rayNG/app/libs/
         cp -r ${{ github.workspace }}/libs-pt/. ${{ github.workspace }}/V2rayNG/app/libs/
         cp -r ${{ github.workspace }}/libs-singbox/. ${{ github.workspace }}/V2rayNG/app/libs/
+        cp -r ${{ github.workspace }}/libs-mihomo/. ${{ github.workspace }}/V2rayNG/app/libs/
 
     # Psiphon's client starts with the newest server list the build could fetch, so a fresh install has
     # servers before it can reach the list on its own; see fetch-psiphon-servers.sh.
