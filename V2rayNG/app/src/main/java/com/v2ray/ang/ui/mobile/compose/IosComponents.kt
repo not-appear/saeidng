@@ -152,14 +152,16 @@ fun IosConnectBar(
             Spacer(modifier = Modifier.width(12.dp))
             // SaeidNG: the connection status, one size smaller than the old title size so
             // the long "Connection succeeded in ..." text fits the thin bar without
-            // truncating to a stub.
+            // truncating to a stub. It invites a tap to check the connection ("Tap to
+            // check connection..."), so it is tappable like the ping pill and calls the
+            // same onTestCurrent handler.
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).clickable { onTestCurrent() }
             )
             Spacer(modifier = Modifier.width(12.dp))
             // SaeidNG: the selected server's measured ping, tappable to test the current
