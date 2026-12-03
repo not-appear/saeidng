@@ -35,6 +35,8 @@ object CoreOutboundBuilder {
             EConfigType.TUIC -> toOutboundTuic(profileItem)
             // SaeidNG: AnyTLS, a SOCKS outbound to the local sing-box core, see toOutboundAnyTls.
             EConfigType.ANYTLS -> toOutboundAnyTls(profileItem)
+            // SaeidNG: AmneziaWG, a SOCKS outbound to the local sing-box core, see toOutboundAmneziaWg.
+            EConfigType.AMNEZIAWG -> toOutboundAmneziaWg(profileItem)
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
@@ -47,7 +49,8 @@ object CoreOutboundBuilder {
         // SaeidNG: a TUIC profile's outbound likewise only reaches its core on the loopback; the core
         // (sing-box) dials the TUIC server itself, see toOutboundTuic.
         // SaeidNG: and an AnyTLS profile's outbound likewise only reaches its core on the loopback, see toOutboundAnyTls.
-        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS) {
+        // SaeidNG: and an AmneziaWG profile's outbound likewise only reaches its core on the loopback, see toOutboundAmneziaWg.
+        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS && profileItem.configType != EConfigType.AMNEZIAWG) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -380,6 +383,23 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AppConfig.PORT_ANYTLS_SOCKS.toInt()
+        }
+
+        return outboundBean
+    }
+
+    /**
+     * SaeidNG: a SOCKS outbound to the local AmneziaWG core (sing-box), on the port it listens on, see
+     * [AppConfig.PORT_AMNEZIAWG_SOCKS]. The core itself is started by the session, see AmneziaWgCoreManager;
+     * Xray only dials it on the loopback, and the core dials the AmneziaWG server over UDP. This mirrors
+     * [toOutboundTuic]: an AmneziaWG profile's traffic leaves Xray only as far as its own core.
+     */
+    private fun toOutboundAmneziaWg(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.SOCKS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.address = AppConfig.LOOPBACK
+            settings.port = AppConfig.PORT_AMNEZIAWG_SOCKS.toInt()
         }
 
         return outboundBean
