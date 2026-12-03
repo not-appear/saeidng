@@ -2,8 +2,10 @@ package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -26,18 +31,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
@@ -45,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
@@ -212,18 +224,14 @@ private fun PowerMark(
  * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded
  * track whose selected segment is a raised card. The segments share the track's width
  * fairly (equal shares when they all fit, like iOS's segmented control); when they
- * genuinely cannot fit, they shrink to equal shares instead of scrolling, so every
- * group name stays visible inside the frame and a long name ellipsizes inside its own
- * segment. The control never scrolls.
+ * genuinely cannot fit, they keep their natural width and the track scrolls
+ * horizontally, with the selected segment scrolled into view.
  *
- * The layout is measured, not weighted: a weighted Row, a BoxWithConstraints +
- * fixed-width Row, and a strict equal-share custom Layout all made the segments
+ * The layout is measured, not weighted: the previous weighted Row made the segments
  * invisible on Saeid's device — the track rendered as a bare grey bar, no names and no
- * selected card — so the segments are measured with fixed widths from their intrinsic
- * sizes, the way upstream's own tab bar lays its group tabs out (see
- * EqualOrNaturalTabsLayout). This restores the one version that actually rendered the
- * group names on device; only its overflow fallback changed, from natural widths +
- * scrolling (which cut the last item off at the right edge) to equal shares.
+ * selected card — so the segments are now measured with fixed widths, the way
+ * upstream's own tab bar lays its group tabs out (see EqualOrNaturalTabsLayout). A long
+ * group name ellipsizes inside its segment.
  */
 @Composable
 fun IosSegmentedControl(
@@ -234,8 +242,8 @@ fun IosSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    // SaeidNG: the track is a plain clipped container with no scrolling inside it,
-    // so the segments can never bleed past the rounded frame.
+    // SaeidNG: the track is a plain clipped container; the scroll lives inside it so the
+    // segments can never bleed past the rounded frame.
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -246,7 +254,9 @@ fun IosSegmentedControl(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val availablePx = constraints.maxWidth
-            Row {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
                 IosSegmentsLayout(availablePx = availablePx) {
                     groups.forEachIndexed { index, group ->
                         key(group.id) {
@@ -267,14 +277,12 @@ fun IosSegmentedControl(
 /**
  * SaeidNG: lays the segments out in a row. If every segment fits in an equal share of
  * [availablePx] they all get that share; otherwise, if they still fit together, the
- * spare space is spread evenly; otherwise they shrink to equal shares of the track
- * (never their natural width — the natural-width + scrolling fallback cut the last
- * item off at the right edge on Saeid's device, and the control never scrolls).
- * Modelled on upstream's EqualOrNaturalTabsLayout, which lays the SaeidNG theme's
- * group tabs out the same way. Every segment is measured with a fixed width, never a
- * weight, and never narrower than 48 dp when its natural width is used, so a segment
- * cannot collapse to zero and its name cannot vanish; a single very long name is
- * capped at half the track and ellipsizes inside its segment.
+ * spare space is spread evenly; otherwise they keep their natural width (the parent
+ * scrolls). Modelled on upstream's EqualOrNaturalTabsLayout, which lays the SaeidNG
+ * theme's group tabs out the same way. Every segment is measured with a fixed width,
+ * never a weight, and never narrower than 48 dp, so a segment cannot collapse to zero
+ * and its name cannot vanish; a single very long name is capped at half the track and
+ * ellipsizes inside its segment.
  */
 @Composable
 private fun IosSegmentsLayout(
@@ -305,7 +313,7 @@ private fun IosSegmentsLayout(
                 val extra = (availablePx - gapsPx - natural.sum()) / count
                 natural.map { it + extra }
             }
-            else -> List(count) { equalShare }
+            else -> natural
         }
 
         val placeables = measurables.mapIndexed { i, measurable ->
@@ -323,9 +331,11 @@ private fun IosSegmentsLayout(
 
 /**
  * SaeidNG: one segment of the iOS segmented control — a raised card when selected, a plain
- * tappable row otherwise. The segment is measured by IosSegmentsLayout with a fixed width,
- * never a weight. The control never scrolls, so there is no scroll-into-view machinery.
+ * tappable row otherwise. The selected segment scrolls itself into view, with a margin so
+ * it never ends up flush against the track's rounded edge, the way upstream's tab bar
+ * does. The segment is measured by IosSegmentsLayout with a fixed width, never a weight.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IosSegment(
     group: GroupMapItem,
@@ -340,8 +350,23 @@ private fun IosSegment(
     val servers by serverFlow.collectAsStateWithLifecycle()
     // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
     val count = if (group.id.isEmpty()) 0 else servers.size
+    val bringIntoView = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val marginPx = with(LocalDensity.current) { 12.dp.toPx() }
+    // SaeidNG: bring the selected segment in with room around it, so its raised card
+    // never ends up flush against the track's rounded edge.
+    LaunchedEffect(selected, size) {
+        if (selected && size != IntSize.Zero) {
+            bringIntoView.bringIntoView(
+                Rect(-marginPx, 0f, size.width + marginPx, size.height.toFloat())
+            )
+        }
+    }
     if (selected) {
         Surface(
+            modifier = Modifier
+                .bringIntoViewRequester(bringIntoView)
+                .onSizeChanged { size = it },
             onClick = onTabClick,
             shape = RoundedCornerShape(10.dp),
             color = colors.surface,
@@ -366,6 +391,8 @@ private fun IosSegment(
     } else {
         Box(
             modifier = Modifier
+                .bringIntoViewRequester(bringIntoView)
+                .onSizeChanged { size = it }
                 .clip(RoundedCornerShape(10.dp))
                 .clickable { onTabClick() }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
