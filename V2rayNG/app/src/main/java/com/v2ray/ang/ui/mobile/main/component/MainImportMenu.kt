@@ -31,6 +31,8 @@ internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: M
     AnyTls(R.string.menu_item_import_config_manually_anytls, MainAction.ImportManually(EConfigType.ANYTLS.value)),
     // SaeidNG: AmneziaWG, see ServerAmneziaWgActivity.
     AmneziaWg(R.string.menu_item_import_config_manually_amneziawg, MainAction.ImportManually(EConfigType.AMNEZIAWG.value)),
+    // SaeidNG: Clash, see ServerClashActivity.
+    Clash(R.string.menu_item_import_config_manually_clash, MainAction.ImportManually(EConfigType.CLASH.value)),
     Masque(R.string.menu_item_import_config_manually_masque, MainAction.ImportManually(EConfigType.MASQUE.value)),
     Aether(R.string.menu_item_import_config_manually_aether, MainAction.ImportManually(EConfigType.AETHER.value))
 }
