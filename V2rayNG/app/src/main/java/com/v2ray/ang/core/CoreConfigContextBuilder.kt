@@ -318,9 +318,11 @@ object CoreConfigContextBuilder {
      * PattNG: whether a proxy chain can go through [profile]: an Aether one, whose core it reaches on the loopback, or
      * one with a server address, whatever it is: Xray dials localhost or a name without a dot as well, and tells when it
      * cannot. A chain used to leave a hop out without a word when its address did not look like a web address.
+     * SaeidNG: and a Clash one, whose core it likewise reaches on the loopback, see MihomoCoreManager; its YAML names
+     * its servers, so the profile itself carries no address.
      */
     internal fun hasServerAddress(profile: ProfileItem): Boolean =
-        profile.configType == EConfigType.AETHER || !profile.server.isNullOrBlank()
+        profile.configType == EConfigType.AETHER || profile.configType == EConfigType.CLASH || !profile.server.isNullOrBlank()
 
     /** PattNG: why a name that finds no profile, or [several], cannot be used, see [ByName]. */
     private fun reasonOf(several: Boolean): CoreConfigContext.UnresolvedName.Reason =
