@@ -5,7 +5,9 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.handler.AppNotificationManager
@@ -106,6 +109,98 @@ private val DarkColor = darkColorScheme(
     surfaceContainerHighest = Color(0xFF14242F), // Icon-navy tint
 )
 
+// SaeidNG: the iOS theme style (ZedSecure-style), light variant. iOS system colours:
+// grouped background #F2F2F7, system blue #007AFF, secondary #5856D6, green #34C759,
+// separator #C7C7CC, secondary label #3C3C43. The grouped background, not white, is what
+// makes a list of cards read as iOS.
+private val IosLightColor = lightColorScheme(
+    primary = Color(0xFF007AFF), // iOS system blue
+    onPrimary = Color(0xFFFFFFFF), // White
+    primaryContainer = Color(0xFFD6E8FF), // Pale iOS blue
+    onPrimaryContainer = Color(0xFF001D35), // Dark blue
+    secondary = Color(0xFF5856D6), // iOS system purple
+    onSecondary = Color(0xFFFFFFFF), // White
+    secondaryContainer = Color(0xFFE4E3F8), // Pale purple
+    onSecondaryContainer = Color(0xFF1D1B4B), // Dark purple
+    tertiary = Color(0xFF34C759), // iOS system green
+    onTertiary = Color(0xFFFFFFFF), // White
+    tertiaryContainer = Color(0xFFD1F2DC), // Light green
+    onTertiaryContainer = Color(0xFF0A2E14), // Dark green
+    error = Color(0xFFFF3B30), // iOS system red
+    errorContainer = Color(0xFFFFDAD6), // Light red
+    onError = Color(0xFFFFFFFF), // White
+    onErrorContainer = Color(0xFF410002), // Dark red
+    background = Color(0xFFF2F2F7), // iOS grouped background
+    onBackground = Color(0xFF000000), // Black
+    surface = Color(0xFFFFFFFF), // White
+    onSurface = Color(0xFF000000), // Black
+    surfaceVariant = Color(0xFFE5E5EA), // iOS separator grey
+    onSurfaceVariant = Color(0xFF3C3C43), // iOS secondary label
+    outline = Color(0xFFC7C7CC), // iOS separator
+    outlineVariant = Color(0xFFE5E5EA), // Light separator
+    inverseSurface = Color(0xFF1C1C1E), // iOS dark surface
+    inverseOnSurface = Color(0xFFF2F2F7), // Grouped background
+    inversePrimary = Color(0xFF0A84FF), // iOS dark-mode blue
+    scrim = Color(0xFF000000), // Black
+    surfaceTint = Color(0xFF007AFF), // iOS system blue
+    surfaceContainerLowest = Color(0xFFFFFFFF), // White
+    surfaceContainerLow = Color(0xFFF2F2F7), // Grouped background
+    surfaceContainer = Color(0xFFEFEFF4), // Near grouped background
+    surfaceContainerHigh = Color(0xFFE5E5EA), // Separator grey
+    surfaceContainerHighest = Color(0xFFD1D1D6), // iOS grey
+)
+
+// SaeidNG: the iOS theme style, dark variant. iOS dark system colours: black background,
+// #1C1C1E secondary system background, #2C2C2E tertiary, dark-mode blue #0A84FF,
+// dark-mode purple #BF5AF2, dark-mode green #30D158, separator #38383A.
+private val IosDarkColor = darkColorScheme(
+    primary = Color(0xFF0A84FF), // iOS dark-mode blue
+    onPrimary = Color(0xFFFFFFFF), // White
+    primaryContainer = Color(0xFF003A6B), // Deep blue
+    onPrimaryContainer = Color(0xFFD6E8FF), // Pale iOS blue
+    secondary = Color(0xFFBF5AF2), // iOS dark-mode purple
+    onSecondary = Color(0xFF2A0A3D), // Dark purple
+    secondaryContainer = Color(0xFF3D2A4D), // Deep purple
+    onSecondaryContainer = Color(0xFFE4E3F8), // Pale purple
+    tertiary = Color(0xFF30D158), // iOS dark-mode green
+    onTertiary = Color(0xFF003315), // Dark green
+    tertiaryContainer = Color(0xFF0A4D22), // Deep green
+    onTertiaryContainer = Color(0xFFD1F2DC), // Light green
+    error = Color(0xFFFF453A), // iOS dark-mode red
+    errorContainer = Color(0xFF93000A), // Dark red
+    onError = Color(0xFF690005), // Deep red
+    onErrorContainer = Color(0xFFFFDAD6), // Light red
+    background = Color(0xFF000000), // Black
+    onBackground = Color(0xFFFFFFFF), // White
+    surface = Color(0xFF1C1C1E), // iOS secondary system background
+    onSurface = Color(0xFFFFFFFF), // White
+    surfaceVariant = Color(0xFF2C2C2E), // iOS tertiary system background
+    onSurfaceVariant = Color(0xFFAEAEB2), // iOS secondary label, dark
+    outline = Color(0xFF38383A), // iOS dark separator
+    outlineVariant = Color(0xFF2C2C2E), // Tertiary background
+    inverseSurface = Color(0xFFF2F2F7), // Grouped background
+    inverseOnSurface = Color(0xFF1C1C1E), // Dark surface
+    inversePrimary = Color(0xFF007AFF), // iOS system blue
+    scrim = Color(0xFF000000), // Black
+    surfaceTint = Color(0xFF0A84FF), // iOS dark-mode blue
+    surfaceContainerLowest = Color(0xFF000000), // Black
+    surfaceContainerLow = Color(0xFF1C1C1E), // Secondary system background
+    surfaceContainer = Color(0xFF2C2C2E), // Tertiary system background
+    surfaceContainerHigh = Color(0xFF3A3A3C), // iOS quaternary
+    surfaceContainerHighest = Color(0xFF48484A), // iOS grey 2
+)
+
+// SaeidNG: the iOS theme style's shapes. iOS rounds its grouped cards and rows more
+// generously than Material's defaults, so the style reads as iOS even where a screen
+// keeps Material's layout.
+private val IosShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 // Semantic Colors
 val colorPing = Color(0xFF00C853) // Green
 val colorPingRed = Color(0xFFFF5252) // Red
@@ -122,6 +217,14 @@ object ThemeManager {
     )
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
+    // SaeidNG: the theme style, orthogonal to the light/dark mode above: the style picks
+    // the palette and shapes, the mode picks light or dark within it. The default stays
+    // the SaeidNG teal identity; "iOS" is opt-in, see IosLightColor/IosDarkColor.
+    private val _themeStyle = MutableStateFlow(
+        ThemeStyle.fromString(MmkvManager.decodeSettingsString(AppConfig.PREF_THEME_STYLE, ThemeStyle.SAEIDNG.value))
+    )
+    val themeStyle: StateFlow<ThemeStyle> = _themeStyle.asStateFlow()
+
     private val _dynamicColorEnabled = MutableStateFlow(
         MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, false)
     )
@@ -132,6 +235,12 @@ object ThemeManager {
         _themeMode.value = mode
     }
 
+    // SaeidNG: the theme style, see _themeStyle.
+    fun setThemeStyle(style: ThemeStyle) {
+        MmkvManager.encodeSettings(AppConfig.PREF_THEME_STYLE, style.value)
+        _themeStyle.value = style
+    }
+
     fun setDynamicColorEnabled(enabled: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_DYNAMIC_COLOR, enabled)
         _dynamicColorEnabled.value = enabled
@@ -140,8 +249,22 @@ object ThemeManager {
     fun refresh() {
         _themeMode.value =
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "2") ?: "2"
+        _themeStyle.value =
+            ThemeStyle.fromString(MmkvManager.decodeSettingsString(AppConfig.PREF_THEME_STYLE, ThemeStyle.SAEIDNG.value))
         _dynamicColorEnabled.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, false)
+    }
+}
+
+// SaeidNG: the theme style, see ThemeManager. An unknown stored value falls back to the
+// SaeidNG identity, so a style added later cannot leave the app without a theme.
+enum class ThemeStyle(val value: String) {
+    SAEIDNG("saeidng"),
+    IOS("ios");
+
+    companion object {
+        fun fromString(value: String?): ThemeStyle =
+            entries.firstOrNull { it.value == value } ?: SAEIDNG
     }
 }
 
@@ -163,15 +286,20 @@ fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
+    val themeStyle by ThemeManager.themeStyle.collectAsState()
     val context = LocalContext.current
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
+        // SaeidNG: the theme style picks the palette; the light/dark mode picks within it.
+        themeStyle == ThemeStyle.IOS -> if (darkTheme) IosDarkColor else IosLightColor
         darkTheme -> DarkColor
         else -> LightColor
     }
+    // SaeidNG: the iOS style also rounds the shapes; the SaeidNG style keeps Material's defaults.
+    val shapes = if (themeStyle == ThemeStyle.IOS) IosShapes else Shapes()
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -189,7 +317,8 @@ fun AppTheme(
         LocalAppNotification provides AppNotificationManager
     ) {
         MaterialTheme(
-            colorScheme = colorScheme
+            colorScheme = colorScheme,
+            shapes = shapes
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AppNotificationBridge()
