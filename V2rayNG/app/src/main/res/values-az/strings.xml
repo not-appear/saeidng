@@ -45,9 +45,6 @@
     <string name="menu_item_import_config_manually_trojan">[Trojan] əlavə et</string>
     <string name="menu_item_import_config_manually_wireguard">[WireGuard] əlavə et</string>
     <string name="menu_item_import_config_manually_hysteria2">[Hysteria2] əlavə et</string>
-    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
-    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
-    <string name="menu_item_import_config_manually_amneziawg">Add [AmneziaWG]</string>
     <string name="menu_item_import_config_manually_masque">[MASQUE] əlavə et</string>
     <string name="confirm_delete_visible_profiles">Hazırda göstərilən bütün profilləri silmək istədiyinizə əminsiniz?</string>
     <string name="confirm_delete_duplicate_profiles">Hazırda göstərilən bütün təkrar profilləri silmək istədiyinizə əminsiniz?</string>
@@ -148,25 +145,6 @@
     <string name="server_lab_port_hop_interval">Port dəyişmə tezliyi (saniyə)</string>
     <string name="server_lab_bandwidth_down">Yükləmə zolaq genişliyi (dəstəklənən vahidlər: k/m/g/t)</string>
     <string name="server_lab_bandwidth_up">Ötürmə zolaq genişliyi (dəstəklənən vahidlər: k/m/g/t)</string>
-    <string name="server_lab_tuic_congestion_control">Congestion control</string>
-    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
-    <string name="server_lab_awg_obfuscation">AmneziaWG obfuscation</string>
-    <string name="server_lab_awg_jc" translatable="false">Jc</string>
-    <string name="server_lab_awg_jmin" translatable="false">Jmin</string>
-    <string name="server_lab_awg_jmax" translatable="false">Jmax</string>
-    <string name="server_lab_awg_s1" translatable="false">S1</string>
-    <string name="server_lab_awg_s2" translatable="false">S2</string>
-    <string name="server_lab_awg_s3" translatable="false">S3</string>
-    <string name="server_lab_awg_s4" translatable="false">S4</string>
-    <string name="server_lab_awg_h1" translatable="false">H1</string>
-    <string name="server_lab_awg_h2" translatable="false">H2</string>
-    <string name="server_lab_awg_h3" translatable="false">H3</string>
-    <string name="server_lab_awg_h4" translatable="false">H4</string>
-    <string name="server_lab_awg_i1" translatable="false">I1</string>
-    <string name="server_lab_awg_i2" translatable="false">I2</string>
-    <string name="server_lab_awg_i3" translatable="false">I3</string>
-    <string name="server_lab_awg_i4" translatable="false">I4</string>
-    <string name="server_lab_awg_i5" translatable="false">I5</string>
     <string name="server_lab_xhttp_mode">XHTTP Rejimi</string>
     <string name="server_lab_xhttp_extra">XHTTP Əlavə xam JSON, format: { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">xdrive xidməti</string>
@@ -724,15 +702,6 @@
     <string name="aether_invalid_command">Əmr Aether nüvəsi üçün arqumentləri göstərməli, dinlədiyi port isə --bind-dan sonra gəlməlidir</string>
     <string name="aether_unsupported_abi">Aether nüvəsi bu cihaz üçün mövcud deyil</string>
     <string name="aether_core_stopped">Aether nüvəsi dayandı</string>
-    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
-    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
-    <string name="amneziawg_unsupported_abi">AmneziaWG is not available yet: the app\'s core does not carry it</string>
-    <string name="tuic_core_stopped">The TUIC core stopped running</string>
-    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
-    <string name="amneziawg_core_stopped">The AmneziaWG core stopped running</string>
-    <string name="tuic_core_not_listening">The TUIC core did not start</string>
-    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
-    <string name="amneziawg_core_not_listening">The AmneziaWG core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether nüvəsi dayandı: ECH aktivdir, lakin istifadə edilə bilən ECH açarı tapılmadı. Açar olmadan server adı açıq şəkildə göndəriləcəkdi.</string>
     <string name="aether_core_stopped_chain_ended">Aether tunelinin içindəki Tor və ya Psiphon dayandı, ona görə bağlantı dayandırıldı: %1$s</string>
     <string name="aether_core_connecting">Aether nüvəsi hələ qoşulur</string>

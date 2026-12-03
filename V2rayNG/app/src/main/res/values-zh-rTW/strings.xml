@@ -45,9 +45,6 @@
     <string name="menu_item_import_config_manually_trojan">新增 [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">新增 [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">新增 [Hysteria2]</string>
-    <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
-    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
-    <string name="menu_item_import_config_manually_amneziawg">Add [AmneziaWG]</string>
     <string name="menu_item_import_config_manually_masque">新增 [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">確定要刪除目前顯示的所有設定檔嗎？</string>
     <string name="confirm_delete_duplicate_profiles">確定要刪除目前顯示的所有重複設定檔嗎？</string>
@@ -148,25 +145,6 @@
     <string name="server_lab_port_hop_interval">連接埠跳躍間隔 (秒)</string>
     <string name="server_lab_bandwidth_down">下載頻寬（支援的單位：k/m/g/t）</string>
     <string name="server_lab_bandwidth_up">上傳頻寬（支援的單位：k/m/g/t）</string>
-    <string name="server_lab_tuic_congestion_control">Congestion control</string>
-    <string name="server_lab_tuic_udp_relay_mode">UDP relay mode</string>
-    <string name="server_lab_awg_obfuscation">AmneziaWG obfuscation</string>
-    <string name="server_lab_awg_jc" translatable="false">Jc</string>
-    <string name="server_lab_awg_jmin" translatable="false">Jmin</string>
-    <string name="server_lab_awg_jmax" translatable="false">Jmax</string>
-    <string name="server_lab_awg_s1" translatable="false">S1</string>
-    <string name="server_lab_awg_s2" translatable="false">S2</string>
-    <string name="server_lab_awg_s3" translatable="false">S3</string>
-    <string name="server_lab_awg_s4" translatable="false">S4</string>
-    <string name="server_lab_awg_h1" translatable="false">H1</string>
-    <string name="server_lab_awg_h2" translatable="false">H2</string>
-    <string name="server_lab_awg_h3" translatable="false">H3</string>
-    <string name="server_lab_awg_h4" translatable="false">H4</string>
-    <string name="server_lab_awg_i1" translatable="false">I1</string>
-    <string name="server_lab_awg_i2" translatable="false">I2</string>
-    <string name="server_lab_awg_i3" translatable="false">I3</string>
-    <string name="server_lab_awg_i4" translatable="false">I4</string>
-    <string name="server_lab_awg_i5" translatable="false">I5</string>
     <string name="server_lab_xhttp_mode">XHTTP 模式</string>
     <string name="server_lab_xhttp_extra">XHTTP Extra 原始 JSON，格式： { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">xdrive 服務</string>
@@ -721,15 +699,6 @@
     <string name="aether_invalid_command">命令必須包含 Aether 核心的參數，並在 --bind 後給出監聽連接埠</string>
     <string name="aether_unsupported_abi">此裝置不支援 Aether 核心</string>
     <string name="aether_core_stopped">Aether 核心已停止執行</string>
-    <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
-    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
-    <string name="amneziawg_unsupported_abi">AmneziaWG is not available yet: the app\'s core does not carry it</string>
-    <string name="tuic_core_stopped">The TUIC core stopped running</string>
-    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
-    <string name="amneziawg_core_stopped">The AmneziaWG core stopped running</string>
-    <string name="tuic_core_not_listening">The TUIC core did not start</string>
-    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
-    <string name="amneziawg_core_not_listening">The AmneziaWG core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether 核心已停止：ECH 已開啟，但找不到可用的 ECH 金鑰。沒有金鑰，伺服器名稱就會以明文傳送。</string>
     <string name="aether_core_stopped_chain_ended">Aether 通道內的 Tor 或 Psiphon 已結束，因此連線已停止：%1$s</string>
     <string name="aether_core_connecting">Aether 核心仍在連線中</string>
