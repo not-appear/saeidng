@@ -35,6 +35,7 @@ import com.v2ray.ang.ui.mobile.server.ServerGroupActivity
 import com.v2ray.ang.ui.mobile.server.ServerHttpActivity
 import com.v2ray.ang.ui.mobile.server.ServerHysteria2Activity
 import com.v2ray.ang.ui.mobile.server.ServerMasqueActivity
+import com.v2ray.ang.ui.mobile.server.ServerAnyTlsActivity
 import com.v2ray.ang.ui.mobile.server.ServerTuicActivity
 import com.v2ray.ang.ui.mobile.server.ServerProxyChainActivity
 import com.v2ray.ang.ui.mobile.server.ServerShadowsocksActivity
@@ -245,6 +246,8 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
             // SaeidNG: TUIC, see ServerTuicActivity.
             EConfigType.TUIC.value -> Intent(this, ServerTuicActivity::class.java)
+            // SaeidNG: AnyTLS, see ServerAnyTlsActivity.
+            EConfigType.ANYTLS.value -> Intent(this, ServerAnyTlsActivity::class.java)
             EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
             EConfigType.AETHER.value -> Intent(this, ServerAetherActivity::class.java)
             else -> Intent(this, ServerHttpActivity::class.java).apply {
@@ -292,6 +295,8 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.HYSTERIA2 -> ServerHysteria2Activity::class.java
             // SaeidNG: TUIC, see ServerTuicActivity.
             EConfigType.TUIC -> ServerTuicActivity::class.java
+            // SaeidNG: AnyTLS, see ServerAnyTlsActivity.
+            EConfigType.ANYTLS -> ServerAnyTlsActivity::class.java
             EConfigType.MASQUE -> ServerMasqueActivity::class.java
             EConfigType.AETHER -> ServerAetherActivity::class.java
             else -> ServerHttpActivity::class.java

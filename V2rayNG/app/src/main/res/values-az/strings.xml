@@ -46,6 +46,7 @@
     <string name="menu_item_import_config_manually_wireguard">[WireGuard] əlavə et</string>
     <string name="menu_item_import_config_manually_hysteria2">[Hysteria2] əlavə et</string>
     <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
+    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
     <string name="menu_item_import_config_manually_masque">[MASQUE] əlavə et</string>
     <string name="confirm_delete_visible_profiles">Hazırda göstərilən bütün profilləri silmək istədiyinizə əminsiniz?</string>
     <string name="confirm_delete_duplicate_profiles">Hazırda göstərilən bütün təkrar profilləri silmək istədiyinizə əminsiniz?</string>
@@ -706,8 +707,11 @@
     <string name="aether_unsupported_abi">Aether nüvəsi bu cihaz üçün mövcud deyil</string>
     <string name="aether_core_stopped">Aether nüvəsi dayandı</string>
     <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
     <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
     <string name="tuic_core_not_listening">The TUIC core did not start</string>
+    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether nüvəsi dayandı: ECH aktivdir, lakin istifadə edilə bilən ECH açarı tapılmadı. Açar olmadan server adı açıq şəkildə göndəriləcəkdi.</string>
     <string name="aether_core_stopped_chain_ended">Aether tunelinin içindəki Tor və ya Psiphon dayandı, ona görə bağlantı dayandırıldı: %1$s</string>
     <string name="aether_core_connecting">Aether nüvəsi hələ qoşulur</string>

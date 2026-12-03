@@ -347,6 +347,8 @@ class ServerUiState(
         val isHysteria2 = configType == EConfigType.HYSTERIA2
         // SaeidNG: TUIC, see TuicFmt.
         val isTuic = configType == EConfigType.TUIC
+        // SaeidNG: AnyTLS, see AnyTlsFmt.
+        val isAnyTls = configType == EConfigType.ANYTLS
         val isAether = configType == EConfigType.AETHER
         val isPsiphon = isAether && aetherPsiphon != AetherPsiphon.OFF.type
         val isTor = isAether && aetherTor != AetherTor.OFF.type
@@ -369,7 +371,9 @@ class ServerUiState(
             secretKey = if (isWireguard || isMasque) secretKey else null,
             publicKey = when {
                 isWireguard || isMasque -> publicKey
-                streamSecurity == REALITY -> publicKeyReality
+                // SaeidNG: an AnyTLS profile's REALITY public key lives in publicKeyReality too, as a
+                // REALITY profile's does, though its security stays TLS, see AnyTlsFmt.
+                streamSecurity == REALITY || isAnyTls -> publicKeyReality
                 else -> null
             },
             preSharedKey = if (isWireguard) preSharedKey else null,

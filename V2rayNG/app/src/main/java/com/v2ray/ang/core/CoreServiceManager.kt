@@ -60,6 +60,8 @@ object CoreServiceManager {
     private var currentAether: AetherCore? = null
     /** SaeidNG: the TUIC core the running configuration depends on, null when it has no TUIC outbound. */
     private var currentTuic: TuicCore? = null
+    /** SaeidNG: the AnyTLS core the running configuration depends on, null when it has no AnyTLS outbound. */
+    private var currentAnyTls: AnyTlsCore? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
 
@@ -77,6 +79,8 @@ object CoreServiceManager {
     private var aetherExitHandled = false
     /** SaeidNG: whether the TUIC core's exit has already been handled for this session, see onTuicExit. */
     private var tuicExitHandled = false
+    /** SaeidNG: whether the AnyTLS core's exit has already been handled for this session, see onAnyTlsExit. */
+    private var anyTlsExitHandled = false
 
     @Volatile
     private var isReloading = false
@@ -230,6 +234,9 @@ object CoreServiceManager {
         // SaeidNG: and the previous session's TUIC core, before any refusal below can leak it.
         TuicCoreManager.stop()
         currentTuic = null
+        // SaeidNG: and the previous session's AnyTLS core, before any refusal below can leak it.
+        AnyTlsCoreManager.stop()
+        currentAnyTls = null
         if (aether != null) {
             checkAetherPorts(service, guid, aether, result.content, isReload)
             // The check can take seconds. A reload starts Xray again only while the monitor that asked for it is
@@ -261,6 +268,30 @@ object CoreServiceManager {
             }
         }
 
+        // SaeidNG: the AnyTLS core (sing-box) dials its server directly, not through Xray, so it
+        // starts before Xray, and the start waits for it to listen: Xray's AnyTLS outbound dials
+        // its port as soon as Xray starts. This mirrors the TUIC core above.
+        val anyTls = result.anyTlsCore
+        if (anyTls != null && !AnyTlsCoreManager.isSupported(service)) {
+            throw StartFailure(service.getString(R.string.anytls_unsupported_abi))
+        }
+        if (anyTls != null) {
+            anyTlsExitHandled = false
+            currentAnyTls = anyTls
+            AnyTlsCoreManager.start(service, anyTls) { onAnyTlsExit(guid) }
+            if (!AnyTlsCoreManager.awaitListening()) {
+                AnyTlsCoreManager.stop()
+                currentAnyTls = null
+                throw StartFailure(service.getString(R.string.anytls_core_not_listening))
+            }
+            // The wait can take seconds; a stop that came meanwhile owns what follows.
+            if (!goesOn()) {
+                AnyTlsCoreManager.stop()
+                currentAnyTls = null
+                return false
+            }
+        }
+
         try {
             launchNativeCore(service, guid, config, aether, result.content, vpnInterface, isReload)
         } catch (e: Exception) {
@@ -269,6 +300,9 @@ object CoreServiceManager {
             // SaeidNG: and the TUIC core this attempt started.
             TuicCoreManager.stop()
             currentTuic = null
+            // SaeidNG: and the AnyTLS core this attempt started.
+            AnyTlsCoreManager.stop()
+            currentAnyTls = null
             throw e
         }
         return true
@@ -471,6 +505,25 @@ object CoreServiceManager {
     }
 
     /**
+     * SaeidNG: stops the service once the AnyTLS core is gone while Xray still runs, as
+     * [onTuicExit] does for the TUIC core: the AnyTLS traffic has nowhere to go.
+     */
+    private fun onAnyTlsExit(guid: String) {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (anyTlsExitHandled || AnyTlsCoreManager.isRunning || !isRunning() || serviceControl?.get() !== control) return@execute
+            anyTlsExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: AnyTLS core exited while running, stopping ${service.javaClass.simpleName}, guid=$guid"
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.anytls_core_stopped))
+            control.stopService()
+        }
+    }
+
+    /**
      * Stops the V2Ray core service.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
      * @return True if the core was stopped successfully, false otherwise.
@@ -490,6 +543,9 @@ object CoreServiceManager {
         // SaeidNG: and the TUIC core.
         TuicCoreManager.stop()
         currentTuic = null
+        // SaeidNG: and the AnyTLS core.
+        AnyTlsCoreManager.stop()
+        currentAnyTls = null
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -650,6 +706,9 @@ object CoreServiceManager {
             // SaeidNG: and the TUIC core the reload started.
             TuicCoreManager.stop()
             currentTuic = null
+            // SaeidNG: and the AnyTLS core the reload started.
+            AnyTlsCoreManager.stop()
+            currentAnyTls = null
             try {
                 coreController.stopLoop()
             } catch (e: Exception) {

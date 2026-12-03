@@ -46,6 +46,7 @@
     <string name="menu_item_import_config_manually_wireguard">添加 [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">添加 [Hysteria2]</string>
     <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
+    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
     <string name="menu_item_import_config_manually_masque">添加 [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">确定要删除当前显示的所有配置吗？</string>
     <string name="confirm_delete_duplicate_profiles">确定要删除当前显示的所有重复配置吗？</string>
@@ -703,8 +704,11 @@
     <string name="aether_unsupported_abi">此设备不支持 Aether 内核</string>
     <string name="aether_core_stopped">Aether 内核已停止运行</string>
     <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
     <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
     <string name="tuic_core_not_listening">The TUIC core did not start</string>
+    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether 内核已停止：ECH 已开启，但没有找到可用的 ECH 密钥。没有密钥，服务器名称就会以明文发送。</string>
     <string name="aether_core_stopped_chain_ended">Aether 隧道内的 Tor 或 Psiphon 已结束，因此连接已停止：%1$s</string>
     <string name="aether_core_connecting">Aether 内核仍在连接中</string>

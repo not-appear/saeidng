@@ -221,6 +221,8 @@ object AppConfig {
     const val PORT_AETHER_SOCKS = "10819"
     // SaeidNG: the loopback port the local TUIC core (sing-box) listens on, see TuicCoreManager.
     const val PORT_TUIC_SOCKS = "10829"
+    // SaeidNG: the loopback port the local AnyTLS core (sing-box) listens on, see AnyTlsCoreManager.
+    const val PORT_ANYTLS_SOCKS = "10830"
 
     /** PattNG: where the Aether core asks for the ECH key, and the domain whose key it takes, unless a profile names others. */
     const val AETHER_ECH_DNS = "udp://1.1.1.1"
@@ -304,6 +306,8 @@ object AppConfig {
     const val TROJAN = "trojan://"
     const val WIREGUARD = "wireguard://"
     const val TUIC = "tuic://"
+    // SaeidNG: AnyTLS, see AnyTlsFmt.
+    const val ANYTLS = "anytls://"
     const val HYSTERIA = "hysteria://"
     const val HYSTERIA2 = "hysteria2://"
     const val MASQUE = "masque://"

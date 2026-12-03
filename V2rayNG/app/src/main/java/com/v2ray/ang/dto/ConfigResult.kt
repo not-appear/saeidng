@@ -1,6 +1,7 @@
 package com.v2ray.ang.dto
 
 import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.AnyTlsCore
 import com.v2ray.ang.core.TuicCore
 
 data class ConfigResult(
@@ -14,4 +15,6 @@ data class ConfigResult(
     var aetherCore: AetherCore? = null,
     /** SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound; the daemon starts it. */
     var tuicCore: TuicCore? = null,
+    /** SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound; the daemon starts it. */
+    var anyTlsCore: AnyTlsCore? = null,
 )
