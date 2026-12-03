@@ -48,6 +48,7 @@
     <string name="menu_item_import_config_manually_tuic">افزودن [TUIC]</string>
     <string name="menu_item_import_config_manually_anytls">افزودن [AnyTLS]</string>
     <string name="menu_item_import_config_manually_amneziawg">افزودن [AmneziaWG]</string>
+    <string name="menu_item_import_config_manually_clash">افزودن [Clash (Mihomo)]</string>
     <string name="menu_item_import_config_manually_masque">افزودن [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های نمایش‌داده‌شده را حذف کنید؟</string>
     <string name="confirm_delete_duplicate_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های تکراری نمایش‌داده‌شده را حذف کنید؟</string>
@@ -732,6 +733,12 @@
     <string name="tuic_core_not_listening">هسته TUIC راه‌اندازی نشد</string>
     <string name="anytls_core_not_listening">هسته AnyTLS راه‌اندازی نشد</string>
     <string name="amneziawg_core_not_listening">هسته AmneziaWG راه‌اندازی نشد</string>
+    <string name="clash_unsupported_abi">هسته Clash برای این دستگاه در دسترس نیست</string>
+    <string name="clash_core_stopped">هسته Clash متوقف شده است</string>
+    <string name="clash_core_not_listening">هسته Clash راه‌اندازی نشد</string>
+    <string name="server_lab_clash_yaml">کانفیگ YAML کلش</string>
+    <string name="clash_yaml_hint">کل کانفیگ YAML کلش را اینجا بچسبانید (proxies، proxy-groups، rules)</string>
+    <string name="clash_invalid_yaml">یک کانفیگ YAML کلش بچسبانید (باید بخش proxies: داشته باشد)</string>
     <string name="aether_core_stopped_no_ech_key">هسته Aether متوقف شد: ECH روشن است ولی هیچ کلید ECH قابل استفاده‌ای پیدا نشد. بدون آن، نام سرور به‌صورت آشکار فرستاده می‌شد.</string>
     <string name="aether_core_stopped_chain_ended">تور یا سایفون درون تونل Aether از کار افتاد، پس اتصال متوقف شد: %1$s</string>
     <string name="aether_core_connecting">هسته Aether هنوز در حال اتصال است</string>

@@ -85,6 +85,8 @@ class ServerUiState(
     awgI3: String = "",
     awgI4: String = "",
     awgI5: String = "",
+    // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
+    clashYaml: String = "",
     network: String = NetworkType.TCP.type,
     headerType: String = "none",
     mode: String = "",
@@ -198,6 +200,8 @@ class ServerUiState(
     var awgI3 by mutableStateOf(awgI3)
     var awgI4 by mutableStateOf(awgI4)
     var awgI5 by mutableStateOf(awgI5)
+    // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
+    var clashYaml by mutableStateOf(clashYaml)
     var network by mutableStateOf(network)
     var headerType by mutableStateOf(headerType)
     var mode by mutableStateOf(mode)
@@ -385,6 +389,8 @@ class ServerUiState(
         val isAnyTls = configType == EConfigType.ANYTLS
         // SaeidNG: AmneziaWG, see AmneziaWgFmt.
         val isAmneziaWg = configType == EConfigType.AMNEZIAWG
+        // SaeidNG: Clash, see ClashFmt.
+        val isClash = configType == EConfigType.CLASH
         val isAether = configType == EConfigType.AETHER
         val isPsiphon = isAether && aetherPsiphon != AetherPsiphon.OFF.type
         val isTor = isAether && aetherTor != AetherTor.OFF.type
@@ -444,6 +450,8 @@ class ServerUiState(
             awgI3 = if (isAmneziaWg) awgI3.nullIfBlank() else null,
             awgI4 = if (isAmneziaWg) awgI4.nullIfBlank() else null,
             awgI5 = if (isAmneziaWg) awgI5.nullIfBlank() else null,
+            // SaeidNG: the Clash YAML, kept only for a Clash profile, see ClashFmt.
+            clashYaml = if (isClash) clashYaml.nullIfBlank() else null,
             network = network,
             headerType = headerType,
             mode = mode.nullIfBlank(),
@@ -542,7 +550,7 @@ class ServerUiState(
                 remarks = initialConfig.remarks,
                 address = initialConfig.server ?: "",
                 port = initialConfig.serverPort
-                    ?: if (initialConfig.configType == EConfigType.AETHER) "" else DEFAULT_PORT.toString(),
+                    ?: if (initialConfig.configType == EConfigType.AETHER || initialConfig.configType == EConfigType.CLASH) "" else DEFAULT_PORT.toString(),
                 password = initialConfig.password ?: "",
                 method = initialConfig.method ?: "",
                 flow = initialConfig.flow ?: "",
@@ -583,6 +591,8 @@ class ServerUiState(
                 awgI3 = initialConfig.awgI3 ?: "",
                 awgI4 = initialConfig.awgI4 ?: "",
                 awgI5 = initialConfig.awgI5 ?: "",
+                // SaeidNG: the raw Clash YAML configuration, see ClashFmt.
+                clashYaml = initialConfig.clashYaml ?: "",
                 network = initialConfig.network ?: NetworkType.TCP.type,
                 headerType = initialConfig.headerType ?: "none",
                 mode = initialConfig.mode ?: "",
