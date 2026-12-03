@@ -19,6 +19,10 @@ import org.junit.jupiter.api.Test
  */
 class AnyTlsCoreTest {
 
+    // SaeidNG: one dummy REALITY public key, shared by the profile and the assertion
+    // so a hand-typed repeat cannot drift apart again.
+    private val realityPublicKey = "uQvpw9t5J8hYQvQpKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzK"
+
     private fun profile(block: ProfileItem.() -> Unit) =
         ProfileItem.create(EConfigType.ANYTLS).apply {
             remarks = "My AnyTLS"
@@ -38,7 +42,7 @@ class AnyTlsCoreTest {
             alpn = "h2,http/1.1"
             fingerPrint = "chrome"
             insecure = true
-            publicKey = "uQvpw9t5J8hYQvQpKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzK"
+            publicKey = realityPublicKey
             shortId = "0123456789ab"
             pinnedCA256 = "0123456789abcdef"
         }))
@@ -74,7 +78,7 @@ class AnyTlsCoreTest {
 
         val reality = tls.getAsJsonObject("reality")
         assertTrue(reality.get("enabled").asBoolean)
-        assertEquals("uQvpw9t5J8hYQvQpKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzKzK", reality.get("public_key").asString)
+        assertEquals(realityPublicKey, reality.get("public_key").asString)
         assertEquals("0123456789ab", reality.get("short_id").asString)
 
         assertEquals("anytls-out", config.getAsJsonObject("route").get("final").asString)
