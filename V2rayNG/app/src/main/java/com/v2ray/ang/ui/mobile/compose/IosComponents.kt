@@ -8,11 +8,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -153,6 +156,12 @@ fun IosConnectHero(
  * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded track
  * whose selected segment is a raised white card. Three or fewer groups share the width; more
  * scroll horizontally, like the SaeidNG theme's tab bar.
+ *
+ * The track is a plain clipped container and the scroll lives on an inner list: putting
+ * horizontalScroll on the same Row that carried the clip and the background let the
+ * segments bleed past the rounded frame (the first item was cut off at the left edge).
+ * The inner list's content padding keeps every segment inside the pill, and the list
+ * scrolls the selected segment into view so its rounded background is never clipped.
  */
 @Composable
 fun IosSegmentedControl(
@@ -165,70 +174,113 @@ fun IosSegmentedControl(
     val colors = MaterialTheme.colorScheme
     // SaeidNG: three or fewer groups share the width, like iOS's segmented control; more keep
     // their natural width and the track scrolls. The scroll and the weights cannot be combined:
-    // a scrolling row measures its children with infinite width, so weighted segments would not
+    // a scrolling list measures its children with infinite width, so weighted segments would not
     // share the track.
     val fillWidth = groups.size <= 3
-    val trackModifier = if (fillWidth) {
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surfaceContainerHigh)
-            .padding(2.dp)
-    } else {
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surfaceContainerHigh)
-            .padding(2.dp)
-            .horizontalScroll(rememberScrollState())
+    val safeSelected = selectedIndex.coerceIn(0, groups.lastIndex.coerceAtLeast(0))
+    // SaeidNG: the list starts on the selected segment and follows it, so the selected
+    // segment's rounded background is always fully inside the pill.
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = safeSelected)
+    LaunchedEffect(safeSelected) {
+        if (!fillWidth) listState.scrollToItem(safeSelected)
     }
-    Row(
-        modifier = trackModifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surfaceContainerHigh)
+            .padding(2.dp)
     ) {
-        groups.forEachIndexed { index, group ->
-            key(group.id) {
-                val serverFlow = remember(group.id, mainViewModel) {
-                    mainViewModel.serversForGroup(group.id)
-                }
-                val servers by serverFlow.collectAsStateWithLifecycle()
-                // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
-                val count = if (group.id.isEmpty()) 0 else servers.size
-                val selected = index == selectedIndex
-                val segmentModifier = if (fillWidth) Modifier.weight(1f) else Modifier
-                if (selected) {
-                    Surface(
-                        modifier = segmentModifier,
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.surface,
-                        shadowElevation = 2.dp
-                    ) {
-                        IosSegmentContent(
-                            remarks = group.remarks,
-                            count = count,
-                            selected = true,
-                            fillWidth = fillWidth
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = segmentModifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onTabClick(index) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        IosSegmentContent(
-                            remarks = group.remarks,
-                            count = count,
-                            selected = false,
-                            fillWidth = fillWidth
+        if (fillWidth) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                groups.forEachIndexed { index, group ->
+                    key(group.id) {
+                        IosSegment(
+                            group = group,
+                            selected = index == selectedIndex,
+                            mainViewModel = mainViewModel,
+                            onTabClick = { onTabClick(index) },
+                            segmentModifier = Modifier.weight(1f),
+                            fillWidth = true
                         )
                     }
                 }
             }
+        } else {
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                itemsIndexed(groups, key = { _, group -> group.id }) { index, group ->
+                    IosSegment(
+                        group = group,
+                        selected = index == selectedIndex,
+                        mainViewModel = mainViewModel,
+                        onTabClick = { onTabClick(index) },
+                        segmentModifier = Modifier,
+                        fillWidth = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * SaeidNG: one segment of the iOS segmented control — a raised card when selected, a plain
+ * tappable row otherwise.
+ */
+@Composable
+private fun IosSegment(
+    group: GroupMapItem,
+    selected: Boolean,
+    mainViewModel: MainViewModel,
+    onTabClick: () -> Unit,
+    segmentModifier: Modifier,
+    fillWidth: Boolean
+) {
+    val colors = MaterialTheme.colorScheme
+    val serverFlow = remember(group.id, mainViewModel) {
+        mainViewModel.serversForGroup(group.id)
+    }
+    val servers by serverFlow.collectAsStateWithLifecycle()
+    // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
+    val count = if (group.id.isEmpty()) 0 else servers.size
+    if (selected) {
+        Surface(
+            modifier = segmentModifier,
+            shape = RoundedCornerShape(10.dp),
+            color = colors.surface,
+            shadowElevation = 2.dp
+        ) {
+            IosSegmentContent(
+                remarks = group.remarks,
+                count = count,
+                selected = true,
+                fillWidth = fillWidth
+            )
+        }
+    } else {
+        Box(
+            modifier = segmentModifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { onTabClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            IosSegmentContent(
+                remarks = group.remarks,
+                count = count,
+                selected = false,
+                fillWidth = fillWidth
+            )
         }
     }
 }
