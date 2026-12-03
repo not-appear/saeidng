@@ -2,6 +2,7 @@ package com.v2ray.ang.service
 
 import android.content.Context
 import com.v2ray.ang.core.AetherDelayTester
+import com.v2ray.ang.core.AnyTlsDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
@@ -130,6 +131,11 @@ class RealPingWorkerService(
         if (config.configType == EConfigType.TUIC && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
             return TuicDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
+        // SaeidNG: an AnyTLS profile is measured through its core alone, as a TUIC profile is,
+        // unless its subscription chains it with other hops.
+        if (config.configType == EConfigType.ANYTLS && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
+            return AnyTlsDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
+        }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
@@ -153,6 +159,17 @@ class RealPingWorkerService(
         val tuic = configResult.tuicCore
         if (tuic != null) {
             return TuicDelayTester.measureVia(context, guid, tuic) { _, _ ->
+                RealPingExecutionLimiter.run(config.configType) {
+                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+                }
+            }
+        }
+        // SaeidNG: the configuration reaches the internet through an AnyTLS outbound, so it is
+        // measured behind that core, as a TUIC configuration is: the live session, or a test
+        // core on the same port, which its AnyTLS outbounds dial either way.
+        val anyTls = configResult.anyTlsCore
+        if (anyTls != null) {
+            return AnyTlsDelayTester.measureVia(context, guid, anyTls) { _, _ ->
                 RealPingExecutionLimiter.run(config.configType) {
                     CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
                 }
