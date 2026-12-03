@@ -41,6 +41,8 @@ import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.compose.ThemeStyle
 import com.v2ray.ang.ui.mobile.main.MainAction
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -74,6 +76,9 @@ fun MainScreen(
     }
 
     val isDarkTheme = LocalDarkTheme.current
+    // SaeidNG: the iOS theme style replaces the home layout with the modern iOS design, see
+    // IosMainScreen; the SaeidNG theme keeps the layout below unchanged.
+    val themeStyle by ThemeManager.themeStyle.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -168,6 +173,23 @@ fun MainScreen(
         )
     }
 
+    // SaeidNG: the overflow menu's actions, shared by the SaeidNG theme's top bar and the iOS
+    // theme's top bar, see IosMainScreen.
+    val onMoreMenuAction: (MainMoreMenuAction) -> Unit = { action ->
+        when (action) {
+            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -180,6 +202,40 @@ fun MainScreen(
             )
         }
     ) {
+        if (themeStyle == ThemeStyle.IOS) {
+            IosMainScreen(
+                mainViewModel = mainViewModel,
+                groups = groups,
+                selectedGuid = selectedGuid,
+                locateTarget = uiState.locateTarget,
+                doubleColumnDisplay = doubleColumnDisplay,
+                searchQuery = searchQuery,
+                showSearch = showSearch,
+                isRunning = isRunning,
+                displayText = displayText,
+                isLoading = isLoading,
+                pagerState = pagerState,
+                onAction = onAction,
+                onSearchQueryChange = { onAction(MainAction.Search(it)) },
+                onSearchClose = {
+                    onAction(MainAction.Search(""))
+                    showSearch = false
+                },
+                onSearchToggle = { show: Boolean -> showSearch = show },
+                onMenuClick = { scope.launch { drawerState.open() } },
+                onDonateClick = { showDonate = true },
+                onMoreMenuAction = onMoreMenuAction,
+                onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
+                onShareServer = { guid, profile ->
+                    shareTarget = Triple(guid, profile, false)
+                },
+                onMoreServer = { guid, profile ->
+                    shareTarget = Triple(guid, profile, true)
+                },
+                onRemoveServer = removeServer
+            )
+        } else {
         Scaffold(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
@@ -196,20 +252,7 @@ fun MainScreen(
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onDonateClick = { showDonate = true },
                     onAction = onAction,
-                    onMoreMenuAction = { action ->
-                        when (action) {
-                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
-                        }
-                    }
+                    onMoreMenuAction = onMoreMenuAction
                 )
             },
             floatingActionButton = {},
@@ -290,6 +333,7 @@ fun MainScreen(
                         .onSizeChanged { bottomBarHeightPx = it.height }
                 )
             }
+        }
         }
     }
 }

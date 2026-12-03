@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateBottomPadding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,12 +62,15 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.ui.mobile.compose.IosReorderableRow
+import com.v2ray.ang.ui.mobile.compose.IosServerRow
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.compose.iosListRowShape
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
@@ -174,7 +180,9 @@ fun GroupPagerPage(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    // SaeidNG: the iOS theme style renders the list as one iOS grouped card, see IosServerRow.
+    isIos: Boolean = false
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -209,7 +217,8 @@ fun GroupPagerPage(
         onMoveServer = { from, to ->
             mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
         },
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
+        isIos = isIos
     )
 }
 
@@ -231,7 +240,9 @@ private fun ServerListPage(
     actions: ServerRowActions,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    // SaeidNG: the iOS theme style renders the list as one iOS grouped card, see IosServerRow.
+    isIos: Boolean = false
 ) {
     fun move(from: Any?, to: Any?) {
         if (from is String && to is String) onMoveServer(from, to)
@@ -239,6 +250,72 @@ private fun ServerListPage(
 
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
+    // SaeidNG: the iOS grouped card is always a single column, whatever the double-column
+    // setting says; the card's rounded corners come from iosListRowShape, and the rows keep
+    // their drag-to-reorder through the shaped reorderable wrapper.
+    if (isIos) {
+        val reorderableState = if (canReorder) {
+            rememberReorderableLazyListState(listState) { from, to ->
+                move(from.key, to.key)
+            }
+        } else null
+
+        LocateTargetEffect(locateTarget, rows, listState, onLocateHandled)
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScrollbar(listState),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = contentPadding.calculateTopPadding(),
+                end = 16.dp,
+                bottom = contentPadding.calculateBottomPadding()
+            )
+        ) {
+            itemsIndexed(items = rows, key = { _, item -> item.guid }) { index, row ->
+                val shape = iosListRowShape(
+                    isFirst = index == 0,
+                    isLast = index == rows.lastIndex
+                )
+                val content: @Composable () -> Unit = {
+                    IosServerRow(
+                        remarks = row.remarks,
+                        statistics = row.statistics,
+                        typeDescription = row.typeDescription,
+                        testDelayMillis = row.testDelayMillis,
+                        subscriptionBadge = row.subscriptionBadge,
+                        isSelected = row.guid == selectedGuid,
+                        showDivider = index != rows.lastIndex,
+                        onSelect = { actions.select(row.guid) },
+                        onMore = { actions.more(row.guid, row.profile) }
+                    )
+                }
+                if (canReorder && reorderableState != null) {
+                    ReorderableItem(
+                        reorderableState,
+                        key = row.guid
+                    ) { isDragging ->
+                        IosReorderableRow(
+                            isDragging = isDragging,
+                            shape = shape,
+                            content = content
+                        )
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        content()
+                    }
+                }
+            }
+        }
+        return
+    }
     if (doubleColumnDisplay) {
         val reorderableGridState = if (canReorder) {
             rememberReorderableLazyGridState(gridState) { from, to ->

@@ -15,6 +15,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,34 @@ fun CollapsiblePreferenceGroupHeader(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // SaeidNG: the iOS theme style renders the group header as an iOS section caption — small
+    // grey text above the card — instead of the SaeidNG theme's coloured title row.
+    val isIos = ThemeManager.themeStyle.collectAsState().value == ThemeStyle.IOS
+    if (isIos) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable { onExpandedChange(!expanded) }
+                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(18.dp)
+                    .rotate(if (expanded) 180f else 0f)
+            )
+        }
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -253,13 +282,15 @@ fun SettingsSwitchItem(
         } else null,
         modifier = modifier.then(LocalEditorFocus.current?.target() ?: Modifier),
         trailing = {
+            // SaeidNG: the iOS theme style's switch is iOS green with a white thumb, like iOS.
+            val isIos = ThemeManager.themeStyle.collectAsState().value == ThemeStyle.IOS
             Switch(
                 checked = checked,
                 onCheckedChange = if (enabled) onCheckedChange else null,
                 modifier = Modifier.scale(0.8f).then(LocalEditorFocus.current?.target() ?: Modifier),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                    checkedTrackColor = MaterialTheme.colorScheme.secondary
+                    checkedThumbColor = if (isIos) Color.White else MaterialTheme.colorScheme.onSecondary,
+                    checkedTrackColor = if (isIos) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary
                 ),
                 enabled = enabled
             )
