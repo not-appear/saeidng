@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -38,7 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
@@ -48,7 +49,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
@@ -216,15 +216,20 @@ private fun PowerMark(
  * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded
  * track whose selected segment is a raised card. The control NEVER scrolls and NEVER
  * lets a segment overflow: every segment gets exactly an equal share of the track
- * width (measured by IosSegmentsLayout), and a long group name ellipsizes inside its
- * own segment instead of pushing anything out — the way a real iOS segmented control
- * behaves.
+ * width, so all group names are visible and fit inside the frame — the way a real
+ * iOS segmented control behaves. A long group name ellipsizes inside its own segment.
  *
- * Two earlier attempts failed on Saeid's device and are deliberately NOT repeated:
- * a scrolling LazyRow clamped part-way and left the first item half-cut, and a
- * weighted Row collapsed its segments to zero width (the track rendered as a bare
- * grey bar). The segments are therefore measured with fixed widths by a custom
- * Layout, never a weight and never a scroll.
+ * Three earlier attempts failed on Saeid's device and are deliberately NOT repeated:
+ * a scrolling LazyRow clamped part-way and left the first item half-cut; a weighted
+ * Row collapsed its segments to zero width; and a custom Layout measuring the
+ * segments with fixed constraints rendered the track as a bare grey bar again. The
+ * segments are therefore NOT laid out by a custom Layout at all: the track's width
+ * is read with BoxWithConstraints — the mechanism upstream's own group tab bar
+ * (GroupTabBar) relies on — and each segment is given its exact equal share with a
+ * plain width modifier, so there is no layout, weight, scroll or intrinsic query
+ * that can collapse or overflow. (Upstream's EqualOrNaturalTabsLayout was not reused
+ * directly because its overflow branch keeps the tabs' natural width and scrolls,
+ * which is the cut-off last item Saeid reported twice.)
  */
 @Composable
 fun IosSegmentedControl(
@@ -246,76 +251,54 @@ fun IosSegmentedControl(
             .padding(2.dp)
             .clipToBounds()
     ) {
-        IosSegmentsLayout {
-            groups.forEachIndexed { index, group ->
-                key(group.id) {
-                    IosSegment(
-                        group = group,
-                        selected = index == selectedIndex,
-                        mainViewModel = mainViewModel,
-                        onTabClick = { onTabClick(index) }
-                    )
+        // SaeidNG: read the track's width and split it exactly between the segments
+        // — a base share plus one leftover pixel each for the first segments, so the
+        // slots add up to precisely the track width, no gap and no overflow.
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val count = groups.size
+            if (count == 0) return@BoxWithConstraints
+            val availablePx = constraints.maxWidth
+            val basePx = availablePx / count
+            val remainderPx = availablePx % count
+            val density = LocalDensity.current
+            Row(modifier = Modifier.fillMaxWidth()) {
+                groups.forEachIndexed { index, group ->
+                    key(group.id) {
+                        val slotPx = basePx + if (index < remainderPx) 1 else 0
+                        val slotWidth = with(density) { slotPx.toDp() }
+                        IosSegment(
+                            group = group,
+                            selected = index == selectedIndex,
+                            mainViewModel = mainViewModel,
+                            onTabClick = { onTabClick(index) },
+                            modifier = Modifier
+                                .width(slotWidth)
+                                .height(IOS_SEGMENT_HEIGHT)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * SaeidNG: lays the segments out in one row that ALWAYS fits the track — no scrolling,
- * no natural widths, no weight. Every segment gets exactly an equal share of the
- * track width: the width is divided evenly and the leftover pixels go one each to
- * the first segments, so the slots add up to precisely the track width — no gap and
- * no overflow. A segment's height is the tallest segment's intrinsic height at its
- * slot width. Works for any number of groups.
- */
-@Composable
-private fun IosSegmentsLayout(
-    content: @Composable () -> Unit
-) {
-    Layout(content = content) { measurables, constraints ->
-        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
-
-        val count = measurables.size
-        // SaeidNG: the track is fillMaxWidth, so maxWidth is finite; the fallback only
-        // guards against an unbounded parent, where equal shares of the intrinsic
-        // widths still fit by construction.
-        val availablePx = constraints.maxWidth.takeIf { it != Constraints.Infinity }
-            ?: measurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        // SaeidNG: split the width exactly — a base share plus one leftover pixel
-        // each for the first segments, so the slots sum to precisely the track width.
-        val base = availablePx / count
-        val remainder = availablePx % count
-        val widths = List(count) { i -> base + if (i < remainder) 1 else 0 }
-        val height = measurables.mapIndexed { i, measurable ->
-            measurable.maxIntrinsicHeight(widths[i])
-        }.maxOrNull()?.coerceAtLeast(1) ?: 1
-
-        val placeables = measurables.mapIndexed { i, measurable ->
-            measurable.measure(Constraints.fixed(widths[i], height))
-        }
-        layout(availablePx, height) {
-            var x = 0
-            placeables.forEach { placeable ->
-                placeable.placeRelative(x, 0)
-                x += placeable.width
-            }
-        }
-    }
-}
+/** SaeidNG: the fixed height of one segment of the iOS segmented control. */
+private val IOS_SEGMENT_HEIGHT = 40.dp
 
 /**
  * SaeidNG: one segment of the iOS segmented control. The slot is exactly the
- * segment's equal share of the track (measured by IosSegmentsLayout). The selected
- * segment is a raised card inset 2 dp inside its slot, so it never touches the
- * track's rounded edge; an unselected segment is plain text on the track.
+ * segment's equal share of the track (a fixed width and height from
+ * IosSegmentedControl). The selected segment is a raised card inset 2 dp inside its
+ * slot, so it never touches the track's rounded edge; an unselected segment is plain
+ * text on the track.
  */
 @Composable
 private fun IosSegment(
     group: GroupMapItem,
     selected: Boolean,
     mainViewModel: MainViewModel,
-    onTabClick: () -> Unit
+    onTabClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val serverFlow = remember(group.id, mainViewModel) {
@@ -324,10 +307,10 @@ private fun IosSegment(
     val servers by serverFlow.collectAsStateWithLifecycle()
     // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
     val count = if (group.id.isEmpty()) 0 else servers.size
-    // SaeidNG: the slot fills the segment's exact share; the selected card is inset
-    // 2 dp inside it, so the card never touches the track's rounded edge.
+    // SaeidNG: the slot is the segment's exact equal share; the selected card is
+    // inset 2 dp inside it, so the card never touches the track's rounded edge.
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
         if (selected) {
