@@ -46,6 +46,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsListItem
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
+import com.v2ray.ang.ui.mobile.compose.ThemeStyle
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -140,6 +141,8 @@ fun SettingsScreen(
         )
     }
     var uiModeNight by rememberMmkvString(AppConfig.PREF_UI_MODE_NIGHT, "2")
+    // SaeidNG: the theme style, see ThemeManager; the default stays the SaeidNG identity.
+    var themeStyle by rememberMmkvString(AppConfig.PREF_THEME_STYLE, ThemeStyle.SAEIDNG.value)
     var dynamicColor by rememberMmkvBool(AppConfig.PREF_DYNAMIC_COLOR, false)
 
     var ipv6Enabled by rememberMmkvBool(AppConfig.PREF_IPV6_ENABLED, AppConfig.DEFAULT_IPV6_ENABLED)
@@ -179,6 +182,9 @@ fun SettingsScreen(
     val languageValues = stringArrayResource(R.array.language_select_value).toList()
     val uiModeNightEntries = stringArrayResource(R.array.ui_mode_night).toList()
     val uiModeNightValues = stringArrayResource(R.array.ui_mode_night_value).toList()
+    // SaeidNG: the theme style entries, see ThemeManager.
+    val themeStyleEntries = stringArrayResource(R.array.theme_style).toList()
+    val themeStyleValues = stringArrayResource(R.array.theme_style_value).toList()
     val bypassLanEntries = stringArrayResource(R.array.vpn_bypass_lan).toList()
     val bypassLanValues = stringArrayResource(R.array.vpn_bypass_lan_value).toList()
     val interfaceAddrEntries = stringArrayResource(R.array.vpn_interface_address).toList()
@@ -277,6 +283,17 @@ fun SettingsScreen(
                     onSelected = {
                         uiModeNight = it
                         ThemeManager.setThemeMode(it)
+                    }
+                )
+                // SaeidNG: the theme style (SaeidNG / iOS), orthogonal to the light/dark mode above.
+                SettingsListItem(
+                    title = stringResource(R.string.title_pref_theme_style),
+                    entries = themeStyleEntries,
+                    values = themeStyleValues,
+                    selectedValue = themeStyle,
+                    onSelected = {
+                        themeStyle = it
+                        ThemeManager.setThemeStyle(ThemeStyle.fromString(it))
                     }
                 )
             }

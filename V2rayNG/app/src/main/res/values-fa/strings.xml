@@ -353,6 +353,7 @@
     <string name="title_language">زبان</string>
     <string name="title_ui_settings">تنظیمات رابط کاربری</string>
     <string name="title_pref_ui_mode_night">تنظیمات حالت رابط کاربری</string>
+    <string name="title_pref_theme_style">سبک پوسته</string>
     <string name="title_pref_dynamic_color">فعال‌سازی رنگ پویا</string>
     <string name="summary_pref_dynamic_color">فقط روی اندروید ۱۲+ کار می‌کند</string>
     <string name="title_pref_use_hev_tunnel">استفاده از Hev TUN</string>
@@ -536,6 +537,11 @@
         <item>پیش فرض سیستم</item>
         <item>روشن</item>
         <item>تاریک</item>
+    </string-array>
+
+    <string-array name="theme_style">
+        <item>SaeidNG</item>
+        <item>iOS</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">لیست سفید چین ( دور زدن سرزمین اصلی )</string>
