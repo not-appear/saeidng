@@ -1,18 +1,13 @@
 package com.v2ray.ang.ui.mobile.compose
 
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -32,18 +24,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,7 +52,8 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 // ThemeStyle is iOS, see ThemeManager; the SaeidNG theme never touches them, so its screens stay
 // exactly as they are. The look is iOS's inset-grouped design: the screen background is the
 // grouped grey, content sits in rounded white cards, rows are separated by inset hairlines, and
-// the connection control is one large circular button with a soft halo when connected.
+// the connection control is a thin bar with a power mark on one side and the selected server's
+// measured ping on the other.
 
 /** SaeidNG: the corner radius of an iOS grouped card. */
 private val IOS_CARD_RADIUS = 16.dp
@@ -75,93 +72,145 @@ fun iosListRowShape(isFirst: Boolean, isLast: Boolean): RoundedCornerShape =
     )
 
 /**
- * SaeidNG: the iOS connection hero — a circular button with the connection status under it.
- * Tapping the button toggles the service; tapping the status text tests the current server,
- * the same two actions the SaeidNG theme's bottom bar offers. The button is 110 dp — about
- * half the area of the original 164 dp hero — per Saeid's feedback that it took too much
- * space; the halo keeps its 20 dp margin around the button.
+ * SaeidNG: the iOS connection bar — a thin horizontal bar at the top of the home screen,
+ * slightly wider than the subscription-group bar below it (it is inset 12 dp where the
+ * group bar is inset 16 dp). The connect control sits on one side and the selected
+ * server's measured ping on the other, with the connection status between them. Tapping
+ * the connect control toggles the service; tapping the ping tests the current server,
+ * the same two actions the old circular hero offered. The bar is thin so the server
+ * list gets more room. The connect control is a modern power mark (drawn, not a play
+ * triangle): iOS green when connected, grey when not. There is no breathing halo — the
+ * thin bar has no room for one, and the green button shows the connected state.
  */
 @Composable
-fun IosConnectHero(
+fun IosConnectBar(
     displayText: String,
     isRunning: Boolean,
+    selectedServerDelayMillis: Long,
     onToggle: () -> Unit,
     onTestCurrent: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // SaeidNG: the halo breathes while connected, so the connected state is visible at a glance.
-    val pulse = rememberInfiniteTransition(label = "IosConnectHalo")
-    val haloAlpha by pulse.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "IosConnectHaloAlpha"
+    val colors = MaterialTheme.colorScheme
+    // SaeidNG: a dash means the selected server has no measured delay yet.
+    val pingText = if (selectedServerDelayMillis == 0L) {
+        "—"
+    } else {
+        stringResource(R.string.server_test_delay_value, selectedServerDelayMillis)
+    }
+    val toggleDescription = stringResource(
+        if (isRunning) R.string.acc_stop else R.string.acc_start
     )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
+        shadowElevation = 2.dp
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (isRunning) {
-                Box(
-                    Modifier
-                        .size(150.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = haloAlpha))
-                )
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // SaeidNG: the connect control — a power mark in a circle, green when the
+            // service runs, grey when it does not. Tapping it toggles the service.
             Surface(
                 onClick = onToggle,
-                modifier = Modifier.size(110.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = toggleDescription },
                 shape = CircleShape,
-                color = if (isRunning) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 8.dp
+                color = if (isRunning) colors.tertiary else colors.surfaceContainerHigh,
+                shadowElevation = 2.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(
-                            if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp
-                        ),
-                        contentDescription = stringResource(
-                            if (isRunning) R.string.acc_stop else R.string.acc_start
-                        ),
-                        tint = Color.White,
-                        modifier = Modifier.size(38.dp)
+                    PowerMark(
+                        color = Color.White,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            // SaeidNG: the selected server's measured ping, tappable to test the current
+            // server; green when measured, red when the test failed, grey when untested.
+            Surface(
+                onClick = onTestCurrent,
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceContainerHigh
+            ) {
+                Text(
+                    text = pingText,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (selectedServerDelayMillis < 0L) colorPingRed
+                    else if (selectedServerDelayMillis == 0L) colors.onSurfaceVariant
+                    else colorPing,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = displayText,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp)
-                .clickable(onClick = onTestCurrent)
+    }
+}
+
+/**
+ * SaeidNG: a modern power mark, drawn with Canvas so no asset is needed — an arc with a
+ * gap at the top and a vertical line through the gap. Used by the iOS connection bar's
+ * connect control; the button's colour, not the mark, shows the connected state.
+ */
+@Composable
+private fun PowerMark(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val stroke = size.minDimension * 0.10f
+        // SaeidNG: the arc is centred slightly below the canvas centre so the line that
+        // rises through the gap has room above it.
+        val radius = size.minDimension * 0.32f
+        val center = Offset(size.width / 2f, size.height * 0.56f)
+        // SaeidNG: a 300-degree arc with its 60-degree gap centred at 12 o'clock
+        // (270 degrees, where 0 degrees is 3 o'clock and angles run clockwise).
+        drawArc(
+            color = color,
+            startAngle = 300f,
+            sweepAngle = 300f,
+            useCenter = false,
+            topLeft = Offset(center.x - radius, center.y - radius),
+            size = Size(radius * 2f, radius * 2f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+        drawLine(
+            color = color,
+            start = Offset(center.x, center.y - radius * 0.25f),
+            end = Offset(center.x, center.y - radius * 1.30f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
         )
     }
 }
 
 /**
- * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded track
- * whose selected segment is a raised white card. Three or fewer groups share the width; more
- * scroll horizontally, like the SaeidNG theme's tab bar.
- *
- * The track is a plain clipped container and the scroll lives on an inner list: putting
- * horizontalScroll on the same Row that carried the clip and the background let the
- * segments bleed past the rounded frame (the first item was cut off at the left edge).
- * The inner list's content padding keeps every segment inside the pill, and the list
- * scrolls the selected segment into view so its rounded background is never clipped.
+ * SaeidNG: the subscription-group picker as an iOS segmented control — a grey rounded
+ * track whose selected segment is a raised white card. Every group shares the track's
+ * width, like iOS's segmented control, so no segment is ever cut off at the rounded
+ * frame. The control does not scroll: the earlier scrolling version (a LazyRow that
+ * scrolled the selected segment into view) still cut the first item off at the left
+ * edge on Saeid's device, because scrolling the selected segment to the start is
+ * clamped when the groups are only slightly wider than the track — the list rests
+ * part-way scrolled and the first item is left half-visible. Fitting all segments
+ * removes that failure mode entirely; a long group name ellipsizes inside its segment.
  */
 @Composable
 fun IosSegmentedControl(
@@ -172,18 +221,6 @@ fun IosSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    // SaeidNG: three or fewer groups share the width, like iOS's segmented control; more keep
-    // their natural width and the track scrolls. The scroll and the weights cannot be combined:
-    // a scrolling list measures its children with infinite width, so weighted segments would not
-    // share the track.
-    val fillWidth = groups.size <= 3
-    val safeSelected = selectedIndex.coerceIn(0, groups.lastIndex.coerceAtLeast(0))
-    // SaeidNG: the list starts on the selected segment and follows it, so the selected
-    // segment's rounded background is always fully inside the pill.
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = safeSelected)
-    LaunchedEffect(safeSelected) {
-        if (!fillWidth) listState.scrollToItem(safeSelected)
-    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -192,41 +229,19 @@ fun IosSegmentedControl(
             .background(colors.surfaceContainerHigh)
             .padding(2.dp)
     ) {
-        if (fillWidth) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                groups.forEachIndexed { index, group ->
-                    key(group.id) {
-                        IosSegment(
-                            group = group,
-                            selected = index == selectedIndex,
-                            mainViewModel = mainViewModel,
-                            onTabClick = { onTabClick(index) },
-                            segmentModifier = Modifier.weight(1f),
-                            fillWidth = true
-                        )
-                    }
-                }
-            }
-        } else {
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                itemsIndexed(groups, key = { _, group -> group.id }) { index, group ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            groups.forEachIndexed { index, group ->
+                key(group.id) {
                     IosSegment(
                         group = group,
                         selected = index == selectedIndex,
                         mainViewModel = mainViewModel,
                         onTabClick = { onTabClick(index) },
-                        segmentModifier = Modifier,
-                        fillWidth = false
+                        segmentModifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -244,8 +259,7 @@ private fun IosSegment(
     selected: Boolean,
     mainViewModel: MainViewModel,
     onTabClick: () -> Unit,
-    segmentModifier: Modifier,
-    fillWidth: Boolean
+    segmentModifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val serverFlow = remember(group.id, mainViewModel) {
@@ -264,8 +278,7 @@ private fun IosSegment(
             IosSegmentContent(
                 remarks = group.remarks,
                 count = count,
-                selected = true,
-                fillWidth = fillWidth
+                selected = true
             )
         }
     } else {
@@ -278,22 +291,19 @@ private fun IosSegment(
             IosSegmentContent(
                 remarks = group.remarks,
                 count = count,
-                selected = false,
-                fillWidth = fillWidth
+                selected = false
             )
         }
     }
 }
 
 @Composable
-private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean, fillWidth: Boolean) {
+private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = if (fillWidth) {
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
-        } else {
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -438,6 +448,121 @@ fun IosServerRow(
                 thickness = 1.dp,
                 color = colors.outlineVariant
             )
+        }
+    }
+}
+
+/**
+ * SaeidNG: one server cell for the iOS two-column grid — a compact vertical card. The
+ * title and the more button share the top row (with the blue checkmark when selected),
+ * the statistics sit below them, and the protocol line and the measured delay share the
+ * bottom row. The card's rounded shape comes from its wrapper (IosReorderableRow when
+ * reordering, a plain Surface otherwise), so this is content only. Tapping the cell
+ * selects the server; the ellipsis opens the same share/edit/delete menu.
+ */
+@Composable
+fun IosServerGridCell(
+    remarks: String,
+    statistics: String,
+    typeDescription: String,
+    testDelayMillis: Long,
+    subscriptionBadge: String,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val testResult = if (testDelayMillis == 0L) {
+        ""
+    } else {
+        stringResource(R.string.server_test_delay_value, testDelayMillis)
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onSelect() }
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = remarks,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (isSelected) colors.primary else colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (isSelected) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_fab_check),
+                    contentDescription = stringResource(R.string.acc_selected_server),
+                    tint = colors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            IconButton(onClick = onMore, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.acc_more),
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = statistics,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (subscriptionBadge.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = subscriptionBadge.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.primary
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = typeDescription,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorConfigType,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (testResult.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = testResult,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (testDelayMillis < 0L) colorPingRed else colorPing,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
