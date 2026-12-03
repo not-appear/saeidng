@@ -353,6 +353,7 @@
     <string name="title_language">Язык</string>
     <string name="title_ui_settings">Настройки интерфейса</string>
     <string name="title_pref_ui_mode_night">Тема интерфейса</string>
+    <string name="title_pref_theme_style">Theme style</string>
     <string name="title_pref_dynamic_color">Динамические цвета</string>
     <string name="summary_pref_dynamic_color">Работает только на Android 12+</string>
     <string name="title_pref_use_hev_tunnel">Использовать Hev TUN</string>
@@ -539,6 +540,11 @@
         <item>Как в системе</item>
         <item>Светлая</item>
         <item>Тёмная</item>
+    </string-array>
+
+    <string-array name="theme_style">
+        <item>SaeidNG</item>
+        <item>iOS</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">Белый список Китая</string>

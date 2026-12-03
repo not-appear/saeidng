@@ -354,6 +354,7 @@
     <string name="title_language">Dil</string>
     <string name="title_ui_settings">İstifadəçi interfeysi tənzimləmələri</string>
     <string name="title_pref_ui_mode_night">İstifadəçi interfeysi rejim tənzimləmələri</string>
+    <string name="title_pref_theme_style">Theme style</string>
     <string name="title_pref_dynamic_color">Dinamik rəngi aktivləşdir</string>
     <string name="summary_pref_dynamic_color">Yalnız Android 12+ cihazlarında işləyir</string>
     <string name="title_pref_use_hev_tunnel">Hev TUN istifadə et</string>
@@ -536,6 +537,11 @@
         <item>Sistem Standartı</item>
         <item>İşıqlı</item>
         <item>Qaranlıq</item>
+    </string-array>
+
+    <string-array name="theme_style">
+        <item>SaeidNG</item>
+        <item>iOS</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">Çin Ağ Siyahısı</string>

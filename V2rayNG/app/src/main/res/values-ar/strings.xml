@@ -353,6 +353,7 @@
     <string name="title_language">اللغة</string>
     <string name="title_ui_settings">إعدادات واجهة المستخدم</string>
     <string name="title_pref_ui_mode_night">إعدادات وضع واجهة المستخدم ليلاً</string>
+    <string name="title_pref_theme_style">Theme style</string>
     <string name="title_pref_dynamic_color">تفعيل الألوان الديناميكية</string>
     <string name="summary_pref_dynamic_color">يعمل فقط على أندرويد 12+</string>
     <string name="title_pref_use_hev_tunnel">تمكين ميزة Hev TUN</string>
@@ -543,6 +544,11 @@
         <item>اتبع النظام</item>
         <item>فاتح</item>
         <item>داكن</item>
+    </string-array>
+
+    <string-array name="theme_style">
+        <item>SaeidNG</item>
+        <item>iOS</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">القائمة البيضاء للصين</string>

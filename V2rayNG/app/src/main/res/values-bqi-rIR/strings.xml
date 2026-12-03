@@ -353,6 +353,7 @@
     <string name="title_language">زووݩ</string>
     <string name="title_ui_settings">سامووا رابت منتوری</string>
     <string name="title_pref_ui_mode_night">سامووا هالت رابت منتوری</string>
+    <string name="title_pref_theme_style">Theme style</string>
     <string name="title_pref_dynamic_color">ره وندن رنگ پۊیا</string>
     <string name="summary_pref_dynamic_color">فقت ری ٱندروید 12+ کار اکونه</string>
     <string name="title_pref_use_hev_tunnel">و کار گرؽڌن ویژیی Hev TUN</string>
@@ -535,6 +536,11 @@
         <item>و دین کردن سیستوم</item>
         <item>رۊشنا</item>
         <item>تاریک</item>
+    </string-array>
+
+    <string-array name="theme_style">
+        <item>SaeidNG</item>
+        <item>iOS</item>
     </string-array>
 
     <string name="routing_preset_china_whitelist">نومگه اسبؽڌ چین</string>
