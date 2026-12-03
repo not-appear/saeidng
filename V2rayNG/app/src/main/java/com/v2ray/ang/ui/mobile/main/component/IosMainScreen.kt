@@ -63,7 +63,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
-import com.v2ray.ang.ui.mobile.compose.IosConnectHero
+import com.v2ray.ang.ui.mobile.compose.IosConnectBar
 import com.v2ray.ang.ui.mobile.compose.IosSegmentedControl
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -77,9 +77,10 @@ import kotlinx.coroutines.launch
 // components differ. The state (pager, dialogs, drawer) stays owned by MainScreen.
 
 /**
- * SaeidNG: the iOS home screen. The large circular button is the connection control, the
- * segmented control picks the subscription group, and the servers sit in one iOS grouped card.
- * There is no bottom bar: the hero shows the same status text it showed.
+ * SaeidNG: the iOS home screen. A thin connection bar is the connection control, the
+ * segmented control picks the subscription group, and the servers sit in one iOS grouped card
+ * (or a grid of iOS cards when the double-column display is on). There is no bottom bar:
+ * the bar shows the same status text it showed.
  */
 @Composable
 fun IosMainScreen(
@@ -92,6 +93,7 @@ fun IosMainScreen(
     showSearch: Boolean,
     isRunning: Boolean,
     displayText: String,
+    selectedServerDelayMillis: Long,
     isLoading: Boolean,
     pagerState: PagerState,
     onAction: (MainAction) -> Unit,
@@ -140,14 +142,12 @@ fun IosMainScreen(
                     bottom = innerPadding.calculateBottomPadding()
                 )
         ) {
-            IosConnectHero(
+            IosConnectBar(
                 displayText = displayText,
                 isRunning = isRunning,
+                selectedServerDelayMillis = selectedServerDelayMillis,
                 onToggle = { onAction(MainAction.ToggleService) },
-                onTestCurrent = { onAction(MainAction.TestCurrentServer) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp)
+                onTestCurrent = { onAction(MainAction.TestCurrentServer) }
             )
 
             if (groups.size > 1) {
