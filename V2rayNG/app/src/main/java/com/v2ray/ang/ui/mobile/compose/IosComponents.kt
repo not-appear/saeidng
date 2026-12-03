@@ -72,9 +72,11 @@ fun iosListRowShape(isFirst: Boolean, isLast: Boolean): RoundedCornerShape =
     )
 
 /**
- * SaeidNG: the iOS connection hero — one large circular button with the connection status under
- * it. Tapping the button toggles the service; tapping the status text tests the current server,
- * the same two actions the SaeidNG theme's bottom bar offers.
+ * SaeidNG: the iOS connection hero — a circular button with the connection status under it.
+ * Tapping the button toggles the service; tapping the status text tests the current server,
+ * the same two actions the SaeidNG theme's bottom bar offers. The button is 110 dp — about
+ * half the area of the original 164 dp hero — per Saeid's feedback that it took too much
+ * space; the halo keeps its 20 dp margin around the button.
  */
 @Composable
 fun IosConnectHero(
@@ -104,14 +106,14 @@ fun IosConnectHero(
             if (isRunning) {
                 Box(
                     Modifier
-                        .size(204.dp)
+                        .size(150.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.tertiary.copy(alpha = haloAlpha))
                 )
             }
             Surface(
                 onClick = onToggle,
-                modifier = Modifier.size(164.dp),
+                modifier = Modifier.size(110.dp),
                 shape = CircleShape,
                 color = if (isRunning) MaterialTheme.colorScheme.tertiary
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -126,12 +128,12 @@ fun IosConnectHero(
                             if (isRunning) R.string.acc_stop else R.string.acc_start
                         ),
                         tint = Color.White,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(38.dp)
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = displayText,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
