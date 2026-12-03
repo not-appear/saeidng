@@ -25,14 +25,6 @@ internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: M
     Trojan(R.string.menu_item_import_config_manually_trojan, MainAction.ImportManually(EConfigType.TROJAN.value)),
     WireGuard(R.string.menu_item_import_config_manually_wireguard, MainAction.ImportManually(EConfigType.WIREGUARD.value)),
     Hysteria2(R.string.menu_item_import_config_manually_hysteria2, MainAction.ImportManually(EConfigType.HYSTERIA2.value)),
-    // SaeidNG: TUIC, see ServerTuicActivity.
-    Tuic(R.string.menu_item_import_config_manually_tuic, MainAction.ImportManually(EConfigType.TUIC.value)),
-    // SaeidNG: AnyTLS, see ServerAnyTlsActivity.
-    AnyTls(R.string.menu_item_import_config_manually_anytls, MainAction.ImportManually(EConfigType.ANYTLS.value)),
-    // SaeidNG: AmneziaWG, see ServerAmneziaWgActivity.
-    AmneziaWg(R.string.menu_item_import_config_manually_amneziawg, MainAction.ImportManually(EConfigType.AMNEZIAWG.value)),
-    // SaeidNG: Clash, see ServerClashActivity.
-    Clash(R.string.menu_item_import_config_manually_clash, MainAction.ImportManually(EConfigType.CLASH.value)),
     Masque(R.string.menu_item_import_config_manually_masque, MainAction.ImportManually(EConfigType.MASQUE.value)),
     Aether(R.string.menu_item_import_config_manually_aether, MainAction.ImportManually(EConfigType.AETHER.value))
 }

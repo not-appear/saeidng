@@ -599,18 +599,6 @@ class CoreOutboundBuilderTest {
         assertNull(CoreOutboundBuilder.convert(aether)?.streamSettings?.sockopt?.tcpUserTimeout)
     }
 
-    @Test
-    fun aClashOutboundIsASocksOutboundToTheMihomoCore() {
-        // What it reaches is on the loopback address: the Mihomo core, see toOutboundMihomo.
-        val clash = ProfileItem.create(EConfigType.CLASH).apply {
-            remarks = "My Clash"
-            clashYaml = "proxies:\n  - name: x\nrules:\n  - MATCH,PROXY\n"
-        }
-        val outbound = CoreOutboundBuilder.convert(clash)
-        assertEquals(AppConfig.LOOPBACK, outbound?.settings?.address)
-        assertEquals(AppConfig.PORT_MIHOMO_SOCKS.toInt(), outbound?.settings?.port)
-    }
-
     companion object {
         /**
          * The settings storage as a subclass-mocked handle, as SubscriptionIndexTest makes one: MMKV's decode

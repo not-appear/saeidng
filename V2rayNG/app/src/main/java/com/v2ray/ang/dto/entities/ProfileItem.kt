@@ -70,39 +70,10 @@ data class ProfileItem(
 
     var obfs: String? = null,
     var obfsPassword: String? = null,
-    // SaeidNG: TUIC (TUICv5) settings, as its link carries them: the congestion control
-    // (cubic, new_reno, bbr) and the UDP relay mode (native, quic); null means the core's default.
-    var tuicCongestionControl: String? = null,
-    var tuicUdpRelayMode: String? = null,
-    // SaeidNG: AmneziaWG obfuscation, see AmneziaWgFmt. Jc/Jmin/Jmax are the junk packets
-    // before the handshake; S1-S4 the padding prepended to each message type; H1-H4 the
-    // magic headers replacing WireGuard's message types (a single number or a "N-M"
-    // range); I1-I5 the AWG 2.0 signature (CPS) packets sent before the handshake. S1-S4
-    // and H1-H4 must match the server exactly, or the tunnel comes up but passes no
-    // traffic; all of them are strings because H1-H4 may be ranges and I1-I5 are text.
-    var awgJc: String? = null,
-    var awgJmin: String? = null,
-    var awgJmax: String? = null,
-    var awgS1: String? = null,
-    var awgS2: String? = null,
-    var awgS3: String? = null,
-    var awgS4: String? = null,
-    var awgH1: String? = null,
-    var awgH2: String? = null,
-    var awgH3: String? = null,
-    var awgH4: String? = null,
-    var awgI1: String? = null,
-    var awgI2: String? = null,
-    var awgI3: String? = null,
-    var awgI4: String? = null,
-    var awgI5: String? = null,
     var minPacketSize: String? = null,
     var maxPacketSize: String? = null,
     var portHopping: String? = null,
     var portHoppingInterval: String? = null,
-    // SaeidNG: the raw Clash YAML configuration of a Clash profile, as imported, see
-    // ClashFmt; the Mihomo core runs it, see MihomoCore. Null for every other type.
-    var clashYaml: String? = null,
     @Deprecated("Use pinnedCA256")
     var pinSHA256: String? = null,
     var bandwidthDown: String? = null,

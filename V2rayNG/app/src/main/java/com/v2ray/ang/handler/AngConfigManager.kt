@@ -15,9 +15,6 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.AetherFmt
-import com.v2ray.ang.fmt.AmneziaWgFmt
-import com.v2ray.ang.fmt.AnyTlsFmt
-import com.v2ray.ang.fmt.ClashFmt
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
@@ -25,7 +22,6 @@ import com.v2ray.ang.fmt.MasqueFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.TrojanFmt
-import com.v2ray.ang.fmt.TuicFmt
 import com.v2ray.ang.fmt.V2rayNFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
@@ -57,16 +53,6 @@ object AngConfigManager {
             EConfigType.VLESS.protocolScheme to VlessFmt::parse,
             EConfigType.WIREGUARD.protocolScheme to WireguardFmt::parse,
             EConfigType.HYSTERIA2.protocolScheme to Hysteria2Fmt::parse,
-            // SaeidNG: TUIC, see TuicFmt.
-            EConfigType.TUIC.protocolScheme to TuicFmt::parse,
-            // SaeidNG: AnyTLS, see AnyTlsFmt.
-            EConfigType.ANYTLS.protocolScheme to AnyTlsFmt::parse,
-            // SaeidNG: AmneziaWG, under all four schemes its links arrive under, see AmneziaWgFmt.
-            // A plain WireGuard .conf under wg:// or vpn:// parses as WIREGUARD, not AMNEZIAWG.
-            EConfigType.AMNEZIAWG.protocolScheme to AmneziaWgFmt::parse,
-            AppConfig.AWG to AmneziaWgFmt::parse,
-            AppConfig.WG to AmneziaWgFmt::parse,
-            AppConfig.VPN_LINK to AmneziaWgFmt::parse,
             EConfigType.MASQUE.protocolScheme to MasqueFmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
             EConfigType.AETHER.protocolScheme to AetherFmt::parse,
@@ -185,16 +171,8 @@ object AngConfigManager {
                 EConfigType.TROJAN -> TrojanFmt.toUri(config)
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
-                // SaeidNG: TUIC, see TuicFmt.
-                EConfigType.TUIC -> TuicFmt.toUri(config)
-                // SaeidNG: AnyTLS, see AnyTlsFmt.
-                EConfigType.ANYTLS -> AnyTlsFmt.toUri(config)
-                // SaeidNG: AmneziaWG, see AmneziaWgFmt.
-                EConfigType.AMNEZIAWG -> AmneziaWgFmt.toUri(config)
                 EConfigType.MASQUE -> MasqueFmt.toUri(config)
                 EConfigType.AETHER -> AetherFmt.toUri(config)
-                // SaeidNG: Clash, shared as its raw YAML: a Clash profile has no link form, see ClashFmt.
-                EConfigType.CLASH -> ClashFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {
@@ -357,27 +335,6 @@ object AngConfigManager {
      */
     private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
         if (server == null) {
-            return 0
-        }
-        // SaeidNG: a Clash YAML configuration, pasted as text or read from a .yaml/.yml file,
-        // see ClashFmt. It goes first: a Clash YAML is not JSON, so the JSON branches below
-        // would only fail on it.
-        if (ClashFmt.isClashYaml(server)) {
-            try {
-                val config = ClashFmt.parse(server) ?: return 0
-                config.subscriptionId = subid
-                config.description = generateDescription(config)
-                commitProfiles(
-                    configs = listOf(ParsedProfile(config)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to parse Clash YAML config", e)
-            }
             return 0
         }
         if (server.contains("inbounds")
