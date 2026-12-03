@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">افزودن [Hysteria2]</string>
     <string name="menu_item_import_config_manually_tuic">افزودن [TUIC]</string>
     <string name="menu_item_import_config_manually_anytls">افزودن [AnyTLS]</string>
+    <string name="menu_item_import_config_manually_amneziawg">افزودن [AmneziaWG]</string>
     <string name="menu_item_import_config_manually_masque">افزودن [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های نمایش‌داده‌شده را حذف کنید؟</string>
     <string name="confirm_delete_duplicate_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های تکراری نمایش‌داده‌شده را حذف کنید؟</string>
@@ -149,6 +150,23 @@
     <string name="server_lab_bandwidth_up">پهنای باند آپلود (واحدهای پشتیبانی‌شده: k/m/g/t)</string>
     <string name="server_lab_tuic_congestion_control">کنترل ازدحام</string>
     <string name="server_lab_tuic_udp_relay_mode">حالت رله UDP</string>
+    <string name="server_lab_awg_obfuscation">مبهم‌سازی AmneziaWG</string>
+    <string name="server_lab_awg_jc" translatable="false">Jc</string>
+    <string name="server_lab_awg_jmin" translatable="false">Jmin</string>
+    <string name="server_lab_awg_jmax" translatable="false">Jmax</string>
+    <string name="server_lab_awg_s1" translatable="false">S1</string>
+    <string name="server_lab_awg_s2" translatable="false">S2</string>
+    <string name="server_lab_awg_s3" translatable="false">S3</string>
+    <string name="server_lab_awg_s4" translatable="false">S4</string>
+    <string name="server_lab_awg_h1" translatable="false">H1</string>
+    <string name="server_lab_awg_h2" translatable="false">H2</string>
+    <string name="server_lab_awg_h3" translatable="false">H3</string>
+    <string name="server_lab_awg_h4" translatable="false">H4</string>
+    <string name="server_lab_awg_i1" translatable="false">I1</string>
+    <string name="server_lab_awg_i2" translatable="false">I2</string>
+    <string name="server_lab_awg_i3" translatable="false">I3</string>
+    <string name="server_lab_awg_i4" translatable="false">I4</string>
+    <string name="server_lab_awg_i5" translatable="false">I5</string>
     <string name="server_lab_xhttp_mode">حالت XHTTP</string>
     <string name="server_lab_xhttp_extra">خام JSON XHTTP Extra، قالب: { XHTTPObject }</string>
     <string name="server_lab_xdrive_service">سرویس xdrive</string>
@@ -707,10 +725,13 @@
     <string name="aether_core_stopped">هسته Aether متوقف شده است</string>
     <string name="tuic_unsupported_abi">هسته TUIC برای این دستگاه در دسترس نیست</string>
     <string name="anytls_unsupported_abi">هسته AnyTLS برای این دستگاه در دسترس نیست</string>
+    <string name="amneziawg_unsupported_abi">AmneziaWG هنوز در دسترس نیست: هسته برنامه آن را ندارد</string>
     <string name="tuic_core_stopped">هسته TUIC متوقف شده است</string>
     <string name="anytls_core_stopped">هسته AnyTLS متوقف شده است</string>
+    <string name="amneziawg_core_stopped">هسته AmneziaWG متوقف شده است</string>
     <string name="tuic_core_not_listening">هسته TUIC راه‌اندازی نشد</string>
     <string name="anytls_core_not_listening">هسته AnyTLS راه‌اندازی نشد</string>
+    <string name="amneziawg_core_not_listening">هسته AmneziaWG راه‌اندازی نشد</string>
     <string name="aether_core_stopped_no_ech_key">هسته Aether متوقف شد: ECH روشن است ولی هیچ کلید ECH قابل استفاده‌ای پیدا نشد. بدون آن، نام سرور به‌صورت آشکار فرستاده می‌شد.</string>
     <string name="aether_core_stopped_chain_ended">تور یا سایفون درون تونل Aether از کار افتاد، پس اتصال متوقف شد: %1$s</string>
     <string name="aether_core_connecting">هسته Aether هنوز در حال اتصال است</string>

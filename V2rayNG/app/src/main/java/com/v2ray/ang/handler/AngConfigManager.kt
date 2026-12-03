@@ -15,6 +15,7 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.AetherFmt
+import com.v2ray.ang.fmt.AmneziaWgFmt
 import com.v2ray.ang.fmt.AnyTlsFmt
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
@@ -59,6 +60,12 @@ object AngConfigManager {
             EConfigType.TUIC.protocolScheme to TuicFmt::parse,
             // SaeidNG: AnyTLS, see AnyTlsFmt.
             EConfigType.ANYTLS.protocolScheme to AnyTlsFmt::parse,
+            // SaeidNG: AmneziaWG, under all four schemes its links arrive under, see AmneziaWgFmt.
+            // A plain WireGuard .conf under wg:// or vpn:// parses as WIREGUARD, not AMNEZIAWG.
+            EConfigType.AMNEZIAWG.protocolScheme to AmneziaWgFmt::parse,
+            AppConfig.AWG to AmneziaWgFmt::parse,
+            AppConfig.WG to AmneziaWgFmt::parse,
+            AppConfig.VPN_LINK to AmneziaWgFmt::parse,
             EConfigType.MASQUE.protocolScheme to MasqueFmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
             EConfigType.AETHER.protocolScheme to AetherFmt::parse,
@@ -181,6 +188,8 @@ object AngConfigManager {
                 EConfigType.TUIC -> TuicFmt.toUri(config)
                 // SaeidNG: AnyTLS, see AnyTlsFmt.
                 EConfigType.ANYTLS -> AnyTlsFmt.toUri(config)
+                // SaeidNG: AmneziaWG, see AmneziaWgFmt.
+                EConfigType.AMNEZIAWG -> AmneziaWgFmt.toUri(config)
                 EConfigType.MASQUE -> MasqueFmt.toUri(config)
                 EConfigType.AETHER -> AetherFmt.toUri(config)
                 else -> {}
