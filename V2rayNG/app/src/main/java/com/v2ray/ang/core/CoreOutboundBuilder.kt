@@ -37,6 +37,8 @@ object CoreOutboundBuilder {
             EConfigType.ANYTLS -> toOutboundAnyTls(profileItem)
             // SaeidNG: AmneziaWG, a SOCKS outbound to the local sing-box core, see toOutboundAmneziaWg.
             EConfigType.AMNEZIAWG -> toOutboundAmneziaWg(profileItem)
+            // SaeidNG: Clash, a SOCKS outbound to the local Mihomo core, see toOutboundMihomo.
+            EConfigType.CLASH -> toOutboundMihomo(profileItem)
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
@@ -50,7 +52,8 @@ object CoreOutboundBuilder {
         // (sing-box) dials the TUIC server itself, see toOutboundTuic.
         // SaeidNG: and an AnyTLS profile's outbound likewise only reaches its core on the loopback, see toOutboundAnyTls.
         // SaeidNG: and an AmneziaWG profile's outbound likewise only reaches its core on the loopback, see toOutboundAmneziaWg.
-        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS && profileItem.configType != EConfigType.AMNEZIAWG) {
+        // SaeidNG: and a Clash profile's outbound likewise only reaches its core on the loopback, see toOutboundMihomo.
+        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS && profileItem.configType != EConfigType.AMNEZIAWG && profileItem.configType != EConfigType.CLASH) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -400,6 +403,23 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AppConfig.PORT_AMNEZIAWG_SOCKS.toInt()
+        }
+
+        return outboundBean
+    }
+
+    /**
+     * SaeidNG: a SOCKS outbound to the local Mihomo core, on the mixed port it listens on, see
+     * [AppConfig.PORT_MIHOMO_SOCKS]. The core itself is started by the session, see MihomoCoreManager;
+     * Xray only dials it on the loopback, and the core runs the profile's Clash YAML. This mirrors
+     * [toOutboundTuic]: a Clash profile's traffic leaves Xray only as far as its own core.
+     */
+    private fun toOutboundMihomo(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.SOCKS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.address = AppConfig.LOOPBACK
+            settings.port = AppConfig.PORT_MIHOMO_SOCKS.toInt()
         }
 
         return outboundBean
