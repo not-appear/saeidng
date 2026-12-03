@@ -146,6 +146,20 @@
             android:name=".ui.mobile.server.ServerClashActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <!-- SaeidNG: the TUIC, AnyTLS and AmneziaWG editor activities were never registered,
+             so launching them from the import menu threw ActivityNotFoundException. -->
+        <activity
+            android:name=".ui.mobile.server.ServerTuicActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <activity
+            android:name=".ui.mobile.server.ServerAnyTlsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <activity
+            android:name=".ui.mobile.server.ServerAmneziaWgActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />
