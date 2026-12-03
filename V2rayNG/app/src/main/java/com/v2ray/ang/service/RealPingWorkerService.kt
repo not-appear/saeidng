@@ -2,6 +2,7 @@ package com.v2ray.ang.service
 
 import android.content.Context
 import com.v2ray.ang.core.AetherDelayTester
+import com.v2ray.ang.core.AmneziaWgDelayTester
 import com.v2ray.ang.core.AnyTlsDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
@@ -136,6 +137,12 @@ class RealPingWorkerService(
         if (config.configType == EConfigType.ANYTLS && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
             return AnyTlsDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
+        // SaeidNG: an AmneziaWG profile is measured through its core alone, as an AnyTLS profile is,
+        // unless its subscription chains it with other hops. The core is unsupported for now, so
+        // the tester reports UNTESTED; see AmneziaWgDelayTester.
+        if (config.configType == EConfigType.AMNEZIAWG && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
+            return AmneziaWgDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
+        }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
@@ -175,11 +182,25 @@ class RealPingWorkerService(
                 }
             }
         }
+        // SaeidNG: the configuration reaches the internet through an AmneziaWG outbound, so it is
+        // measured behind that core, as an AnyTLS configuration is: the live session, or a test
+        // core on the same port, which its AmneziaWG outbounds dial either way. The core is
+        // unsupported for now, so the tester reports UNTESTED; see AmneziaWgDelayTester.
+        val amneziaWg = configResult.amneziaWgCore
+        if (amneziaWg != null) {
+            return AmneziaWgDelayTester.measureVia(context, guid, amneziaWg) { _, _ ->
+                RealPingExecutionLimiter.run(config.configType) {
+                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+                }
+            }
+        }
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
             // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
             && config.configType != EConfigType.TUIC
+            // SaeidNG: AmneziaWG is WireGuard/UDP, so a TCP connect to its port tells nothing, as for WireGuard.
+            && config.configType != EConfigType.AMNEZIAWG
             && config.alpn?.startsWith("h3") != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
@@ -209,6 +230,8 @@ class RealPingWorkerService(
             && config.configType != EConfigType.WIREGUARD
             // SaeidNG: TUIC is QUIC/UDP, so a TCP connect to its port tells nothing, as for Hysteria2.
             && config.configType != EConfigType.TUIC
+            // SaeidNG: AmneziaWG is WireGuard/UDP, so a TCP connect to its port tells nothing, as for WireGuard.
+            && config.configType != EConfigType.AMNEZIAWG
             && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
