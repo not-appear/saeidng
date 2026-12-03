@@ -94,7 +94,10 @@ class MainViewModelServersChangedTest {
             selectedSubscriptionId = id
         }
 
-        override fun getSelectServer(): String? = null
+        // SaeidNG: the selected server, null as upstream has it unless a test sets it.
+        @Volatile
+        var selectedGuid: String? = null
+        override fun getSelectServer(): String? = selectedGuid
         override fun setSelectServer(guid: String) = Unit
         override fun getConfirmRemove() = false
         override fun getDoubleColumnDisplay() = false
@@ -169,6 +172,11 @@ class MainViewModelServersChangedTest {
         override fun removeInvalidServerByGuid(guid: String) = 0
         override fun removeInvalidServersInGroup(groupId: String) = 0
         override fun clearAllTestDelayResults(guids: List<String>) = Unit
+        // SaeidNG: the delays stored per server guid, as [recordServerTestDelay] was told them.
+        val recordedDelays: MutableMap<String, Long> = Collections.synchronizedMap(mutableMapOf())
+        override fun recordServerTestDelay(guid: String, delayMillis: Long) {
+            recordedDelays[guid] = delayMillis
+        }
         override fun sortByTestResultsForSub(subId: String) = Unit
         override fun getSubsList() = listOf(SUB)
         override suspend fun importBatchConfig(server: String?, subscriptionId: String, updateUI: Boolean) = 0 to 0
@@ -261,6 +269,40 @@ class MainViewModelServersChangedTest {
         delay(200)
         assertEquals(MainStatus.ConnectionTest(located), viewModel.uiState.value.status)
         assertFalse(viewModel.uiState.value.isTesting)
+    }
+
+    @Test
+    fun aCurrentServerTestStoresItsDelayOnTheSelectedServer() = runBlocking {
+        // SaeidNG: the iOS ping pill reads the selected server's stored delay, so a
+        // connected real-ping test must store its result there, not only show it in
+        // the status text — the pill stayed "—" after a measured test.
+        val source = FakeSource()
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        source.events.send(MainServiceEvent.StateRunning)
+        viewModel.awaitStatus(MainStatus.Connected)
+
+        viewModel.testCurrentServerRealPing()
+        val answered = source.currentTests.last()
+        val measured = ConnectionTestResult(delayMillis = 305)
+        source.events.send(MainServiceEvent.MeasureDelayResult(measured, answered))
+        viewModel.awaitStatus(MainStatus.ConnectionTest(measured))
+
+        withTimeout(5_000) {
+            viewModel.serverGroupState(SUB).first { state ->
+                state.rows.firstOrNull { it.guid == "a" }?.testDelayMillis == 305L
+            }
+        }
+        // The stored delay reaches the storage on the IO dispatcher, so it is awaited.
+        withTimeout(5_000) {
+            while (source.recordedDelays["a"] != 305L) delay(10)
+        }
+        // The second reply, the IP lookup, carries the same delay and stores it again.
+        val located = measured.copy(country = "DE", ipAddress = "203.0.113.7")
+        source.events.send(MainServiceEvent.MeasureDelayResult(located, answered))
+        viewModel.awaitStatus(MainStatus.ConnectionTest(located))
+        assertEquals(305L, source.recordedDelays["a"])
     }
 
     @Test
