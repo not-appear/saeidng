@@ -1,6 +1,7 @@
 package com.v2ray.ang.dto
 
 import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.AmneziaWgCore
 import com.v2ray.ang.core.AnyTlsCore
 import com.v2ray.ang.core.TuicCore
 
@@ -17,4 +18,6 @@ data class ConfigResult(
     var tuicCore: TuicCore? = null,
     /** SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound; the daemon starts it. */
     var anyTlsCore: AnyTlsCore? = null,
+    /** SaeidNG: the AmneziaWG core the configuration runs on, when it has an AmneziaWG outbound; the daemon starts it once the core carries with_awg. */
+    var amneziaWgCore: AmneziaWgCore? = null,
 )
