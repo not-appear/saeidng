@@ -64,6 +64,8 @@ object CoreServiceManager {
     private var currentAnyTls: AnyTlsCore? = null
     /** SaeidNG: the AmneziaWG core the running configuration depends on, null when it has no AmneziaWG outbound. */
     private var currentAmneziaWg: AmneziaWgCore? = null
+    /** SaeidNG: the Mihomo core the running configuration depends on, null when it has no Clash outbound. */
+    private var currentMihomo: MihomoCore? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
 
@@ -85,6 +87,8 @@ object CoreServiceManager {
     private var anyTlsExitHandled = false
     /** SaeidNG: whether the AmneziaWG core's exit has already been handled for this session, see onAmneziaWgExit. */
     private var amneziaWgExitHandled = false
+    /** SaeidNG: whether the Mihomo core's exit has already been handled for this session, see onMihomoExit. */
+    private var mihomoExitHandled = false
 
     @Volatile
     private var isReloading = false
@@ -244,6 +248,9 @@ object CoreServiceManager {
         // SaeidNG: and the previous session's AmneziaWG core, before any refusal below can leak it.
         AmneziaWgCoreManager.stop()
         currentAmneziaWg = null
+        // SaeidNG: and the previous session's Mihomo core, before any refusal below can leak it.
+        MihomoCoreManager.stop()
+        currentMihomo = null
         if (aether != null) {
             checkAetherPorts(service, guid, aether, result.content, isReload)
             // The check can take seconds. A reload starts Xray again only while the monitor that asked for it is
@@ -326,6 +333,30 @@ object CoreServiceManager {
             }
         }
 
+        // SaeidNG: the Mihomo core reads the profile's Clash YAML and serves a SOCKS inbound on
+        // the loopback, so it starts before Xray, and the start waits for it to listen: Xray's
+        // Clash outbound dials its port as soon as Xray starts. This mirrors the TUIC core above.
+        val mihomo = result.mihomoCore
+        if (mihomo != null && !MihomoCoreManager.isSupported(service)) {
+            throw StartFailure(service.getString(R.string.clash_unsupported_abi))
+        }
+        if (mihomo != null) {
+            mihomoExitHandled = false
+            currentMihomo = mihomo
+            MihomoCoreManager.start(service, mihomo) { onMihomoExit(guid) }
+            if (!MihomoCoreManager.awaitListening()) {
+                MihomoCoreManager.stop()
+                currentMihomo = null
+                throw StartFailure(service.getString(R.string.clash_core_not_listening))
+            }
+            // The wait can take seconds; a stop that came meanwhile owns what follows.
+            if (!goesOn()) {
+                MihomoCoreManager.stop()
+                currentMihomo = null
+                return false
+            }
+        }
+
         try {
             launchNativeCore(service, guid, config, aether, result.content, vpnInterface, isReload)
         } catch (e: Exception) {
@@ -340,6 +371,9 @@ object CoreServiceManager {
             // SaeidNG: and the AmneziaWG core this attempt started.
             AmneziaWgCoreManager.stop()
             currentAmneziaWg = null
+            // SaeidNG: and the Mihomo core this attempt started.
+            MihomoCoreManager.stop()
+            currentMihomo = null
             throw e
         }
         return true
@@ -580,6 +614,25 @@ object CoreServiceManager {
     }
 
     /**
+     * SaeidNG: stops the service once the Mihomo core is gone while Xray still runs, as
+     * [onAmneziaWgExit] does for the AmneziaWG core: the Clash traffic has nowhere to go.
+     */
+    private fun onMihomoExit(guid: String) {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (mihomoExitHandled || MihomoCoreManager.isRunning || !isRunning() || serviceControl?.get() !== control) return@execute
+            mihomoExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: Mihomo core exited while running, stopping ${service.javaClass.simpleName}, guid=$guid"
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.clash_core_stopped))
+            control.stopService()
+        }
+    }
+
+    /**
      * Stops the V2Ray core service.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
      * @return True if the core was stopped successfully, false otherwise.
@@ -605,6 +658,9 @@ object CoreServiceManager {
         // SaeidNG: and the AmneziaWG core.
         AmneziaWgCoreManager.stop()
         currentAmneziaWg = null
+        // SaeidNG: and the Mihomo core.
+        MihomoCoreManager.stop()
+        currentMihomo = null
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -771,6 +827,9 @@ object CoreServiceManager {
             // SaeidNG: and the AmneziaWG core the reload started.
             AmneziaWgCoreManager.stop()
             currentAmneziaWg = null
+            // SaeidNG: and the Mihomo core the reload started.
+            MihomoCoreManager.stop()
+            currentMihomo = null
             try {
                 coreController.stopLoop()
             } catch (e: Exception) {

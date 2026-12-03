@@ -225,6 +225,8 @@ object AppConfig {
     const val PORT_ANYTLS_SOCKS = "10830"
     // SaeidNG: the loopback port the local AmneziaWG core (sing-box) listens on, see AmneziaWgCoreManager.
     const val PORT_AMNEZIAWG_SOCKS = "10831"
+    // SaeidNG: the loopback port the local Mihomo core listens on, see MihomoCoreManager.
+    const val PORT_MIHOMO_SOCKS = "10832"
 
     /** PattNG: where the Aether core asks for the ECH key, and the domain whose key it takes, unless a profile names others. */
     const val AETHER_ECH_DNS = "udp://1.1.1.1"
@@ -313,6 +315,10 @@ object AppConfig {
     // SaeidNG: AmneziaWG, see AmneziaWgFmt. The canonical scheme is amneziawg://; awg://,
     // wg:// and vpn:// are the aliases its links also arrive under.
     const val AMNEZIAWG = "amneziawg://"
+    // SaeidNG: Clash, see ClashFmt. A Clash profile has no link scheme: it is a whole YAML
+    // configuration, imported as text or a file and shared as its raw YAML, so the scheme
+    // is empty, as CUSTOM's is.
+    const val CLASH = ""
     const val AWG = "awg://"
     const val WG = "wg://"
     const val VPN_LINK = "vpn://"
