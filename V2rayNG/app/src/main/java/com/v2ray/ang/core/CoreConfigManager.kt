@@ -72,7 +72,8 @@ object CoreConfigManager {
                 context, configContext, v2rayConfig, core,
                 TuicCore.ofOutbounds(configContext.resolvedOutbounds),
                 AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds),
-                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds)
+                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds),
+                MihomoCore.ofOutbounds(configContext.resolvedOutbounds)
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
@@ -122,11 +123,13 @@ object CoreConfigManager {
             if (core != null) exitNodeProblem(core, v2rayConfig.outbounds)?.let { return exitNodeFailure(context, guid, core, it) }
             // SaeidNG: the TUIC core this configuration runs on, when it has a TUIC outbound.
             // SaeidNG: and the AnyTLS core, when it has an AnyTLS outbound.
+            // SaeidNG: and the Mihomo core, when it has a Clash outbound.
             return toConfigResult(
                 context, configContext, v2rayConfig, core,
                 TuicCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
                 AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
-                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds.take(1))
+                AmneziaWgCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
+                MihomoCore.ofOutbounds(configContext.resolvedOutbounds.take(1))
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
@@ -630,6 +633,8 @@ object CoreConfigManager {
         anyTlsCore: AnyTlsCore? = null,
         // SaeidNG: the AmneziaWG core the configuration runs on, when it has an AmneziaWG outbound.
         amneziaWgCore: AmneziaWgCore? = null,
+        // SaeidNG: the Mihomo core the configuration runs on, when it has a Clash outbound.
+        mihomoCore: MihomoCore? = null,
     ): ConfigResult {
         v2rayConfig.aetherCommand = core?.command
         // PattNG: the ECH outbounds of the profiles get their tags and go after every other outbound, as written
@@ -658,6 +663,8 @@ object CoreConfigManager {
             anyTlsCore = anyTlsCore,
             // SaeidNG: the AmneziaWG core the configuration runs on, when it has an AmneziaWG outbound.
             amneziaWgCore = amneziaWgCore,
+            // SaeidNG: the Mihomo core the configuration runs on, when it has a Clash outbound.
+            mihomoCore = mihomoCore,
         )
     }
 

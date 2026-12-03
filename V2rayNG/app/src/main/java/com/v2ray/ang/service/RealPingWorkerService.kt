@@ -7,6 +7,7 @@ import com.v2ray.ang.core.AnyTlsDelayTester
 import com.v2ray.ang.core.CoreConfigContextBuilder
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
+import com.v2ray.ang.core.MihomoDelayTester
 import com.v2ray.ang.core.TuicDelayTester
 import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.dto.entities.ProfileEntry
@@ -143,6 +144,11 @@ class RealPingWorkerService(
         if (config.configType == EConfigType.AMNEZIAWG && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
             return AmneziaWgDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
         }
+        // SaeidNG: a Clash profile is measured through its core alone, as an AmneziaWG profile is,
+        // unless its subscription chains it with other hops.
+        if (config.configType == EConfigType.CLASH && !CoreConfigContextBuilder.isChained(ProfileEntry(guid, config))) {
+            return MihomoDelayTester.measure(context, guid, config, SettingsManager.getDelayTestUrl())
+        }
 
         val configResult = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
         if (!configResult.status) {
@@ -189,6 +195,17 @@ class RealPingWorkerService(
         val amneziaWg = configResult.amneziaWgCore
         if (amneziaWg != null) {
             return AmneziaWgDelayTester.measureVia(context, guid, amneziaWg) { _, _ ->
+                RealPingExecutionLimiter.run(config.configType) {
+                    CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+                }
+            }
+        }
+        // SaeidNG: the configuration reaches the internet through a Mihomo outbound, so it is
+        // measured behind that core, as an AmneziaWG configuration is: the live session, or a test
+        // core on the same port, which its Clash outbounds dial either way.
+        val mihomo = configResult.mihomoCore
+        if (mihomo != null) {
+            return MihomoDelayTester.measureVia(context, guid, mihomo) { _, _ ->
                 RealPingExecutionLimiter.run(config.configType) {
                     CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
                 }
