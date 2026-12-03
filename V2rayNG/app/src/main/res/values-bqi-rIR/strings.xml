@@ -725,7 +725,7 @@
     <string name="aether_core_stopped">هسته Aether وستاده</string>
     <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
     <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
-    <string name="amneziawg_unsupported_abi">AmneziaWG is not available yet: the app's core does not carry it</string>
+    <string name="amneziawg_unsupported_abi">AmneziaWG is not available yet: the app\'s core does not carry it</string>
     <string name="tuic_core_stopped">The TUIC core stopped running</string>
     <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
     <string name="amneziawg_core_stopped">The AmneziaWG core stopped running</string>
