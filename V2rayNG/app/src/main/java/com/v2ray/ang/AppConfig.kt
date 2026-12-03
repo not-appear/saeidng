@@ -223,6 +223,8 @@ object AppConfig {
     const val PORT_TUIC_SOCKS = "10829"
     // SaeidNG: the loopback port the local AnyTLS core (sing-box) listens on, see AnyTlsCoreManager.
     const val PORT_ANYTLS_SOCKS = "10830"
+    // SaeidNG: the loopback port the local AmneziaWG core (sing-box) listens on, see AmneziaWgCoreManager.
+    const val PORT_AMNEZIAWG_SOCKS = "10831"
 
     /** PattNG: where the Aether core asks for the ECH key, and the domain whose key it takes, unless a profile names others. */
     const val AETHER_ECH_DNS = "udp://1.1.1.1"
@@ -308,6 +310,12 @@ object AppConfig {
     const val TUIC = "tuic://"
     // SaeidNG: AnyTLS, see AnyTlsFmt.
     const val ANYTLS = "anytls://"
+    // SaeidNG: AmneziaWG, see AmneziaWgFmt. The canonical scheme is amneziawg://; awg://,
+    // wg:// and vpn:// are the aliases its links also arrive under.
+    const val AMNEZIAWG = "amneziawg://"
+    const val AWG = "awg://"
+    const val WG = "wg://"
+    const val VPN_LINK = "vpn://"
     const val HYSTERIA = "hysteria://"
     const val HYSTERIA2 = "hysteria2://"
     const val MASQUE = "masque://"

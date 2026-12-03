@@ -62,6 +62,8 @@ object CoreServiceManager {
     private var currentTuic: TuicCore? = null
     /** SaeidNG: the AnyTLS core the running configuration depends on, null when it has no AnyTLS outbound. */
     private var currentAnyTls: AnyTlsCore? = null
+    /** SaeidNG: the AmneziaWG core the running configuration depends on, null when it has no AmneziaWG outbound. */
+    private var currentAmneziaWg: AmneziaWgCore? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
 
@@ -81,6 +83,8 @@ object CoreServiceManager {
     private var tuicExitHandled = false
     /** SaeidNG: whether the AnyTLS core's exit has already been handled for this session, see onAnyTlsExit. */
     private var anyTlsExitHandled = false
+    /** SaeidNG: whether the AmneziaWG core's exit has already been handled for this session, see onAmneziaWgExit. */
+    private var amneziaWgExitHandled = false
 
     @Volatile
     private var isReloading = false
@@ -237,6 +241,9 @@ object CoreServiceManager {
         // SaeidNG: and the previous session's AnyTLS core, before any refusal below can leak it.
         AnyTlsCoreManager.stop()
         currentAnyTls = null
+        // SaeidNG: and the previous session's AmneziaWG core, before any refusal below can leak it.
+        AmneziaWgCoreManager.stop()
+        currentAmneziaWg = null
         if (aether != null) {
             checkAetherPorts(service, guid, aether, result.content, isReload)
             // The check can take seconds. A reload starts Xray again only while the monitor that asked for it is
@@ -292,6 +299,33 @@ object CoreServiceManager {
             }
         }
 
+        // SaeidNG: the AmneziaWG core (sing-box) dials its server directly, not through Xray, so it
+        // starts before Xray, and the start waits for it to listen: Xray's AmneziaWG outbound dials
+        // its port as soon as Xray starts. This mirrors the AnyTLS core above. The core is
+        // unsupported for now (the shipped sing-box has no AmneziaWG, see
+        // AmneziaWgCoreManager.SUPPORTED), so an AmneziaWG profile is refused here with a plain
+        // message, before anything starts.
+        val amneziaWg = result.amneziaWgCore
+        if (amneziaWg != null && !AmneziaWgCoreManager.isSupported(service)) {
+            throw StartFailure(service.getString(R.string.amneziawg_unsupported_core))
+        }
+        if (amneziaWg != null) {
+            amneziaWgExitHandled = false
+            currentAmneziaWg = amneziaWg
+            AmneziaWgCoreManager.start(service, amneziaWg) { onAmneziaWgExit(guid) }
+            if (!AmneziaWgCoreManager.awaitListening()) {
+                AmneziaWgCoreManager.stop()
+                currentAmneziaWg = null
+                throw StartFailure(service.getString(R.string.amneziawg_core_not_listening))
+            }
+            // The wait can take seconds; a stop that came meanwhile owns what follows.
+            if (!goesOn()) {
+                AmneziaWgCoreManager.stop()
+                currentAmneziaWg = null
+                return false
+            }
+        }
+
         try {
             launchNativeCore(service, guid, config, aether, result.content, vpnInterface, isReload)
         } catch (e: Exception) {
@@ -303,6 +337,9 @@ object CoreServiceManager {
             // SaeidNG: and the AnyTLS core this attempt started.
             AnyTlsCoreManager.stop()
             currentAnyTls = null
+            // SaeidNG: and the AmneziaWG core this attempt started.
+            AmneziaWgCoreManager.stop()
+            currentAmneziaWg = null
             throw e
         }
         return true
@@ -524,6 +561,25 @@ object CoreServiceManager {
     }
 
     /**
+     * SaeidNG: stops the service once the AmneziaWG core is gone while Xray still runs, as
+     * [onAnyTlsExit] does for the AnyTLS core: the AmneziaWG traffic has nowhere to go.
+     */
+    private fun onAmneziaWgExit(guid: String) {
+        val control = serviceControl?.get() ?: return
+        val service = control.getService()
+        ContextCompat.getMainExecutor(service).execute {
+            if (amneziaWgExitHandled || AmneziaWgCoreManager.isRunning || !isRunning() || serviceControl?.get() !== control) return@execute
+            amneziaWgExitHandled = true
+            LogUtil.e(
+                AppConfig.TAG,
+                "StartCore-Manager: AmneziaWG core exited while running, stopping ${service.javaClass.simpleName}, guid=$guid"
+            )
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.amneziawg_core_stopped))
+            control.stopService()
+        }
+    }
+
+    /**
      * Stops the V2Ray core service.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
      * @return True if the core was stopped successfully, false otherwise.
@@ -546,6 +602,9 @@ object CoreServiceManager {
         // SaeidNG: and the AnyTLS core.
         AnyTlsCoreManager.stop()
         currentAnyTls = null
+        // SaeidNG: and the AmneziaWG core.
+        AmneziaWgCoreManager.stop()
+        currentAmneziaWg = null
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -709,6 +768,9 @@ object CoreServiceManager {
             // SaeidNG: and the AnyTLS core the reload started.
             AnyTlsCoreManager.stop()
             currentAnyTls = null
+            // SaeidNG: and the AmneziaWG core the reload started.
+            AmneziaWgCoreManager.stop()
+            currentAmneziaWg = null
             try {
                 coreController.stopLoop()
             } catch (e: Exception) {
