@@ -24,6 +24,8 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     ANYTLS(501, AppConfig.ANYTLS),
     // SaeidNG: AmneziaWG, a fork-only type like AnyTLS (502); its core is sing-box with with_awg, see AmneziaWgCoreManager.
     AMNEZIAWG(502, AppConfig.AMNEZIAWG),
+    // SaeidNG: Clash (Mihomo), a fork-only type like AmneziaWG (503); its core is Mihomo, see MihomoCoreManager.
+    CLASH(503, AppConfig.CLASH),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM),
     CUSTOM_OUTBOUND(103, AppConfig.CUSTOM);
