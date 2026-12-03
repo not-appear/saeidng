@@ -31,14 +31,6 @@ object CoreOutboundBuilder {
             EConfigType.TROJAN -> toOutboundTrojan(profileItem)
             EConfigType.WIREGUARD -> toOutboundWireguard(profileItem)
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
-            // SaeidNG: TUIC, a SOCKS outbound to the local sing-box core, see toOutboundTuic.
-            EConfigType.TUIC -> toOutboundTuic(profileItem)
-            // SaeidNG: AnyTLS, a SOCKS outbound to the local sing-box core, see toOutboundAnyTls.
-            EConfigType.ANYTLS -> toOutboundAnyTls(profileItem)
-            // SaeidNG: AmneziaWG, a SOCKS outbound to the local sing-box core, see toOutboundAmneziaWg.
-            EConfigType.AMNEZIAWG -> toOutboundAmneziaWg(profileItem)
-            // SaeidNG: Clash, a SOCKS outbound to the local Mihomo core, see toOutboundMihomo.
-            EConfigType.CLASH -> toOutboundMihomo(profileItem)
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
@@ -48,12 +40,7 @@ object CoreOutboundBuilder {
         outbound ?: return null
         // PattNG: an Aether profile's outbound only reaches its core on the loopback address; its dialMode and
         // tcpUserTimeout are those of the exit-node its traffic leaves Xray by, see toOutboundAetherExit.
-        // SaeidNG: a TUIC profile's outbound likewise only reaches its core on the loopback; the core
-        // (sing-box) dials the TUIC server itself, see toOutboundTuic.
-        // SaeidNG: and an AnyTLS profile's outbound likewise only reaches its core on the loopback, see toOutboundAnyTls.
-        // SaeidNG: and an AmneziaWG profile's outbound likewise only reaches its core on the loopback, see toOutboundAmneziaWg.
-        // SaeidNG: and a Clash profile's outbound likewise only reaches its core on the loopback, see toOutboundMihomo.
-        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS && profileItem.configType != EConfigType.AMNEZIAWG && profileItem.configType != EConfigType.CLASH) {
+        if (profileItem.configType != EConfigType.AETHER) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -352,74 +339,6 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AetherCore.of(profileItem).port
-        }
-
-        return outboundBean
-    }
-
-    /**
-     * SaeidNG: a SOCKS outbound to the local TUIC core (sing-box), on the port it listens on, see
-     * [AppConfig.PORT_TUIC_SOCKS]. The core itself is started by the session, see TuicCoreManager;
-     * Xray only dials it on the loopback, and the core dials the TUIC server over QUIC. This mirrors
-     * [toOutboundAether]: a TUIC profile's traffic leaves Xray only as far as its own core.
-     */
-    private fun toOutboundTuic(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.SOCKS)
-
-        outboundBean?.settings?.let { settings ->
-            settings.address = AppConfig.LOOPBACK
-            settings.port = AppConfig.PORT_TUIC_SOCKS.toInt()
-        }
-
-        return outboundBean
-    }
-
-    /**
-     * SaeidNG: a SOCKS outbound to the local AnyTLS core (sing-box), on the port it listens on, see
-     * [AppConfig.PORT_ANYTLS_SOCKS]. The core itself is started by the session, see AnyTlsCoreManager;
-     * Xray only dials it on the loopback, and the core dials the AnyTLS server over TLS. This mirrors
-     * [toOutboundTuic]: an AnyTLS profile's traffic leaves Xray only as far as its own core.
-     */
-    private fun toOutboundAnyTls(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.SOCKS)
-
-        outboundBean?.settings?.let { settings ->
-            settings.address = AppConfig.LOOPBACK
-            settings.port = AppConfig.PORT_ANYTLS_SOCKS.toInt()
-        }
-
-        return outboundBean
-    }
-
-    /**
-     * SaeidNG: a SOCKS outbound to the local AmneziaWG core (sing-box), on the port it listens on, see
-     * [AppConfig.PORT_AMNEZIAWG_SOCKS]. The core itself is started by the session, see AmneziaWgCoreManager;
-     * Xray only dials it on the loopback, and the core dials the AmneziaWG server over UDP. This mirrors
-     * [toOutboundTuic]: an AmneziaWG profile's traffic leaves Xray only as far as its own core.
-     */
-    private fun toOutboundAmneziaWg(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.SOCKS)
-
-        outboundBean?.settings?.let { settings ->
-            settings.address = AppConfig.LOOPBACK
-            settings.port = AppConfig.PORT_AMNEZIAWG_SOCKS.toInt()
-        }
-
-        return outboundBean
-    }
-
-    /**
-     * SaeidNG: a SOCKS outbound to the local Mihomo core, on the mixed port it listens on, see
-     * [AppConfig.PORT_MIHOMO_SOCKS]. The core itself is started by the session, see MihomoCoreManager;
-     * Xray only dials it on the loopback, and the core runs the profile's Clash YAML. This mirrors
-     * [toOutboundTuic]: a Clash profile's traffic leaves Xray only as far as its own core.
-     */
-    private fun toOutboundMihomo(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.SOCKS)
-
-        outboundBean?.settings?.let { settings ->
-            settings.address = AppConfig.LOOPBACK
-            settings.port = AppConfig.PORT_MIHOMO_SOCKS.toInt()
         }
 
         return outboundBean
