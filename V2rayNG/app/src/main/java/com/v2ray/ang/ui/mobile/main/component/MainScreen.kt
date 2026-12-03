@@ -60,6 +60,12 @@ fun MainScreen(
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
+    // SaeidNG: the selected server's measured delay for the iOS connection bar.
+    val selectedGroupState by remember(uiState.selectedGroupId) {
+        mainViewModel.serverGroupState(uiState.selectedGroupId)
+    }.collectAsStateWithLifecycle()
+    val selectedServerDelayMillis = selectedGroupState.rows
+        .firstOrNull { it.guid == selectedGuid }?.testDelayMillis ?: 0L
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
@@ -215,6 +221,7 @@ fun MainScreen(
                 showSearch = showSearch,
                 isRunning = isRunning,
                 displayText = displayText,
+                selectedServerDelayMillis = selectedServerDelayMillis,
                 isLoading = isLoading,
                 pagerState = pagerState,
                 onAction = onAction,

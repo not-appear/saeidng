@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.ui.mobile.compose.IosReorderableRow
+import com.v2ray.ang.ui.mobile.compose.IosServerGridCell
 import com.v2ray.ang.ui.mobile.compose.IosServerRow
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
@@ -248,9 +250,71 @@ private fun ServerListPage(
 
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    // SaeidNG: the iOS grouped card is always a single column, whatever the double-column
-    // setting says; the card's rounded corners come from iosListRowShape, and the rows keep
-    // their drag-to-reorder through the shaped reorderable wrapper.
+    // SaeidNG: the iOS theme respects the double-column setting, like the SaeidNG theme.
+    // In one column the servers sit in one grouped card, whose rounded corners come from
+    // iosListRowShape; in two columns each server is its own rounded iOS card in a grid.
+    // Both keep their drag-to-reorder through the shaped reorderable wrappers.
+    if (isIos && doubleColumnDisplay) {
+        val reorderableGridState = if (canReorder) {
+            rememberReorderableLazyGridState(gridState) { from, to ->
+                move(from.key, to.key)
+            }
+        } else null
+
+        LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled)
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            state = gridState,
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScrollbar(gridState),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = contentPadding.calculateTopPadding(),
+                end = 16.dp,
+                bottom = contentPadding.calculateBottomPadding()
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
+                val content: @Composable () -> Unit = {
+                    IosServerGridCell(
+                        remarks = row.remarks,
+                        statistics = row.statistics,
+                        typeDescription = row.typeDescription,
+                        testDelayMillis = row.testDelayMillis,
+                        subscriptionBadge = row.subscriptionBadge,
+                        isSelected = row.guid == selectedGuid,
+                        onSelect = { actions.select(row.guid) },
+                        onMore = { actions.more(row.guid, row.profile) }
+                    )
+                }
+                if (canReorder && reorderableGridState != null) {
+                    ReorderableItem(
+                        reorderableGridState,
+                        key = row.guid
+                    ) { isDragging ->
+                        IosReorderableRow(
+                            isDragging = isDragging,
+                            shape = RoundedCornerShape(16.dp),
+                            content = content
+                        )
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        content()
+                    }
+                }
+            }
+        }
+        return
+    }
     if (isIos) {
         val reorderableState = if (canReorder) {
             rememberReorderableLazyListState(listState) { from, to ->
