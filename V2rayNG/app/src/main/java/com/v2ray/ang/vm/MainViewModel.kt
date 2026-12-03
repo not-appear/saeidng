@@ -1217,6 +1217,16 @@ class MainViewModel(
         }
     }
 
+    // SaeidNG: the group holding the selected server, which may differ from the group
+    // on screen — the user can view one group while the selected server lives in
+    // another. Both the iOS ping pill and its tap must use this group, not the
+    // displayed one, or the pill shows "—" and the tap silently finds nothing.
+    internal fun selectedServerGroupId(): String? {
+        val guid = uiState.value.selectedGuid ?: return null
+        val profile = decodeServerConfig(guid) ?: return null
+        return locateProfileGroupId(profile.subscriptionId, uiState.value.groups)
+    }
+
     // SaeidNG: tests only the selected server's delay through the test service, the
     // same path that fills the per-server delays the iOS connection bar's ping pill
     // shows. Unlike [testCurrentServerRealPing], which measures through the running
@@ -1224,13 +1234,19 @@ class MainViewModel(
     // stopped — the pill is tappable exactly then, so a tap must start a test.
     fun testSelectedServerDelay() {
         cancelAllPing()
-        val groupId = uiState.value.selectedGroupId
         val selectedGuid = uiState.value.selectedGuid ?: return
-        // SaeidNG: waits for the group's background fill, so the selected server's row
-        // exists before its delay is reset, see [awaitGroupFullyLoaded].
+        // SaeidNG: the selected server may live in a group other than the one on
+        // screen (the user can view CUSTOM while the selected server is in all_ZE2).
+        // The old code used the displayed group, so when they differed the lookup
+        // below found nothing and the tap silently did nothing.
+        val groupId = selectedServerGroupId() ?: return
+        // SaeidNG: read the server's own group (the preload pattern), so its row
+        // exists before its delay is reset even when that group is not on screen,
+        // then wait for its background fill, see [awaitGroupFullyLoaded].
         viewModelScope.launch {
+            updateGroupUi(groupId, loadGroupFirstPage(groupId))
             awaitGroupFullyLoaded(groupId)
-            val servers = currentServers()
+            val servers = mutableServerGroupState(groupId).value.servers
             if (servers.none { it.guid == selectedGuid }) return@launch
             // SaeidNG: reset only the selected server's delay, so the pill shows "—"
             // while its test runs; the rest of the group's delays stay as measured.
