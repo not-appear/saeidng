@@ -108,11 +108,13 @@ fun IosConnectBar(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    // SaeidNG: a dash means the selected server has no measured delay yet.
-    val pingText = if (selectedServerDelayMillis == 0L) {
-        "—"
-    } else {
-        stringResource(R.string.server_test_delay_value, selectedServerDelayMillis)
+    // SaeidNG: the pill shows just the number, no "ms" (Saeid's choice). A dash
+    // means the selected server has no measured delay yet; a cross in red means
+    // the test failed (a negative delay has no number to show).
+    val pingText = when {
+        selectedServerDelayMillis == 0L -> "—"
+        selectedServerDelayMillis < 0L -> "✕"
+        else -> selectedServerDelayMillis.toString()
     }
     val toggleDescription = stringResource(
         if (isRunning) R.string.acc_stop else R.string.acc_start
