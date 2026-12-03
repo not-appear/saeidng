@@ -90,8 +90,8 @@ fun SettingsScreen(
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     // SaeidNG: the iOS theme style renders the settings as iOS grouped cards, see
     // IosSettingsGroupCard; the SaeidNG theme keeps the plain layout.
-    val themeStyle by ThemeManager.themeStyle.collectAsStateWithLifecycle()
-    val isIos = themeStyle == ThemeStyle.IOS
+    val currentThemeStyle by ThemeManager.themeStyle.collectAsStateWithLifecycle()
+    val isIos = currentThemeStyle == ThemeStyle.IOS
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
     val aetherListenPort by viewModel.aetherListenPort.collectAsStateWithLifecycle()
     var uiSettingsExpanded by rememberSaveable { mutableStateOf(true) }
