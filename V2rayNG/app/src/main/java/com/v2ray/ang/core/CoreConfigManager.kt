@@ -68,7 +68,11 @@ object CoreConfigManager {
                 // The key of the exit-node carries the content of that profile, so that a test tells it from a changed one.
                 withNodeContent(routed, node)
             }
-            return toConfigResult(context, configContext, v2rayConfig, core, TuicCore.ofOutbounds(configContext.resolvedOutbounds))
+            return toConfigResult(
+                context, configContext, v2rayConfig, core,
+                TuicCore.ofOutbounds(configContext.resolvedOutbounds),
+                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds)
+            )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -116,7 +120,12 @@ object CoreConfigManager {
             if (core != null && lacksChainHop(core, v2rayConfig.outbounds)) return chainHopFailure(context, guid)
             if (core != null) exitNodeProblem(core, v2rayConfig.outbounds)?.let { return exitNodeFailure(context, guid, core, it) }
             // SaeidNG: the TUIC core this configuration runs on, when it has a TUIC outbound.
-            return toConfigResult(context, configContext, v2rayConfig, core, TuicCore.ofOutbounds(configContext.resolvedOutbounds.take(1)))
+            // SaeidNG: and the AnyTLS core, when it has an AnyTLS outbound.
+            return toConfigResult(
+                context, configContext, v2rayConfig, core,
+                TuicCore.ofOutbounds(configContext.resolvedOutbounds.take(1)),
+                AnyTlsCore.ofOutbounds(configContext.resolvedOutbounds.take(1))
+            )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
             return ConfigResult(
@@ -615,6 +624,8 @@ object CoreConfigManager {
         core: AetherCore?,
         // SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound.
         tuicCore: TuicCore? = null,
+        // SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound.
+        anyTlsCore: AnyTlsCore? = null,
     ): ConfigResult {
         v2rayConfig.aetherCommand = core?.command
         // PattNG: the ECH outbounds of the profiles get their tags and go after every other outbound, as written
@@ -639,6 +650,8 @@ object CoreConfigManager {
             aetherCore = core,
             // SaeidNG: the TUIC core the configuration runs on, when it has a TUIC outbound.
             tuicCore = tuicCore,
+            // SaeidNG: the AnyTLS core the configuration runs on, when it has an AnyTLS outbound.
+            anyTlsCore = anyTlsCore,
         )
     }
 

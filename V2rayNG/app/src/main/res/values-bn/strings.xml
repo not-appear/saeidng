@@ -46,6 +46,7 @@
     <string name="menu_item_import_config_manually_wireguard">[WireGuard] যোগ করুন</string>
     <string name="menu_item_import_config_manually_hysteria2">[Hysteria2] যোগ করুন</string>
     <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
+    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
     <string name="menu_item_import_config_manually_masque">[MASQUE] যোগ করুন</string>
     <string name="confirm_delete_visible_profiles">আপনি কি বর্তমানে প্রদর্শিত সব প্রোফাইল মুছে ফেলতে চান?</string>
     <string name="confirm_delete_duplicate_profiles">আপনি কি বর্তমানে প্রদর্শিত সব সদৃশ প্রোফাইল মুছে ফেলতে চান?</string>
@@ -706,8 +707,11 @@
     <string name="aether_unsupported_abi">এই ডিভাইসের জন্য Aether কোর উপলব্ধ নয়</string>
     <string name="aether_core_stopped">Aether কোর চলা বন্ধ হয়ে গেছে</string>
     <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
     <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
     <string name="tuic_core_not_listening">The TUIC core did not start</string>
+    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Aether কোর বন্ধ হয়ে গেছে: ECH চালু আছে, কিন্তু কোনো ব্যবহারযোগ্য ECH কী পাওয়া যায়নি। কী ছাড়া সার্ভারের নাম খোলাখুলি পাঠানো হতো।</string>
     <string name="aether_core_stopped_chain_ended">Aether টানেলের ভিতরের Tor বা Psiphon বন্ধ হয়ে গেছে, তাই সংযোগ বন্ধ করা হয়েছে: %1$s</string>
     <string name="aether_core_connecting">Aether কোর এখনও সংযোগ করছে</string>

@@ -33,6 +33,8 @@ object CoreOutboundBuilder {
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
             // SaeidNG: TUIC, a SOCKS outbound to the local sing-box core, see toOutboundTuic.
             EConfigType.TUIC -> toOutboundTuic(profileItem)
+            // SaeidNG: AnyTLS, a SOCKS outbound to the local sing-box core, see toOutboundAnyTls.
+            EConfigType.ANYTLS -> toOutboundAnyTls(profileItem)
             EConfigType.MASQUE -> toOutboundMasque(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.AETHER -> toOutboundAether(profileItem)
@@ -44,7 +46,8 @@ object CoreOutboundBuilder {
         // tcpUserTimeout are those of the exit-node its traffic leaves Xray by, see toOutboundAetherExit.
         // SaeidNG: a TUIC profile's outbound likewise only reaches its core on the loopback; the core
         // (sing-box) dials the TUIC server itself, see toOutboundTuic.
-        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC) {
+        // SaeidNG: and an AnyTLS profile's outbound likewise only reaches its core on the loopback, see toOutboundAnyTls.
+        if (profileItem.configType != EConfigType.AETHER && profileItem.configType != EConfigType.TUIC && profileItem.configType != EConfigType.ANYTLS) {
             applyDialMode(outbound, profileItem)
             applyTcpUserTimeout(outbound, TcpUserTimeoutRule.valueOf(profileItem))
         }
@@ -360,6 +363,23 @@ object CoreOutboundBuilder {
         outboundBean?.settings?.let { settings ->
             settings.address = AppConfig.LOOPBACK
             settings.port = AppConfig.PORT_TUIC_SOCKS.toInt()
+        }
+
+        return outboundBean
+    }
+
+    /**
+     * SaeidNG: a SOCKS outbound to the local AnyTLS core (sing-box), on the port it listens on, see
+     * [AppConfig.PORT_ANYTLS_SOCKS]. The core itself is started by the session, see AnyTlsCoreManager;
+     * Xray only dials it on the loopback, and the core dials the AnyTLS server over TLS. This mirrors
+     * [toOutboundTuic]: an AnyTLS profile's traffic leaves Xray only as far as its own core.
+     */
+    private fun toOutboundAnyTls(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.SOCKS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.address = AppConfig.LOOPBACK
+            settings.port = AppConfig.PORT_ANYTLS_SOCKS.toInt()
         }
 
         return outboundBean

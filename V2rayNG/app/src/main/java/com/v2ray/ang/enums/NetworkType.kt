@@ -14,6 +14,8 @@ enum class NetworkType(val type: String) {
     HYSTERIA("hysteria"),
     // SaeidNG: TUIC, a QUIC protocol like Hysteria2; its transport marker, see TuicFmt.
     TUIC("tuic"),
+    // SaeidNG: AnyTLS, a TLS protocol carried by the sing-box core; its transport marker, see AnyTlsFmt.
+    ANYTLS("anytls"),
     MASQUE("masque"),
     XDRIVE("xdrive");
 

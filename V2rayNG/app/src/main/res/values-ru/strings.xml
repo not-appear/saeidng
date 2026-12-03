@@ -46,6 +46,7 @@
     <string name="menu_item_import_config_manually_wireguard">Добавить WireGuard</string>
     <string name="menu_item_import_config_manually_hysteria2">Добавить Hysteria2</string>
     <string name="menu_item_import_config_manually_tuic">Add [TUIC]</string>
+    <string name="menu_item_import_config_manually_anytls">Add [AnyTLS]</string>
     <string name="menu_item_import_config_manually_masque">Добавить MASQUE</string>
     <string name="confirm_delete_visible_profiles">Удалить все отображаемые профили?</string>
     <string name="confirm_delete_duplicate_profiles">Удалить все отображаемые дубликаты профилей?</string>
@@ -710,8 +711,11 @@
     <string name="aether_unsupported_abi">Ядро Aether недоступно для этого устройства</string>
     <string name="aether_core_stopped">Ядро Aether остановлено</string>
     <string name="tuic_unsupported_abi">The TUIC core is not available for this device</string>
+    <string name="anytls_unsupported_abi">The AnyTLS core is not available for this device</string>
     <string name="tuic_core_stopped">The TUIC core stopped running</string>
+    <string name="anytls_core_stopped">The AnyTLS core stopped running</string>
     <string name="tuic_core_not_listening">The TUIC core did not start</string>
+    <string name="anytls_core_not_listening">The AnyTLS core did not start</string>
     <string name="aether_core_stopped_no_ech_key">Ядро Aether остановлено: ECH включён, но пригодный ключ ECH не найден. Без него имя сервера ушло бы в открытом виде.</string>
     <string name="aether_core_stopped_chain_ended">Tor или Psiphon внутри туннеля Aether завершился, поэтому соединение остановлено: %1$s</string>
     <string name="aether_core_connecting">Ядро Aether ещё подключается</string>
