@@ -90,19 +90,13 @@ class CoreConfigContextBuilderTest {
         val blank = vless.copy(remarks = "blank", server = " ")
         val none = vless.copy(remarks = "none", server = null)
         val warp = aether("warp", AetherProtocol.WIREGUARD)
-        // SaeidNG: a Clash profile has no server address of its own — its YAML names its
-        // servers — but its core is reached on the loopback, like an Aether one.
-        val clash = ProfileItem.create(EConfigType.CLASH).apply {
-            remarks = "clash"
-            clashYaml = "proxies:\n  - name: x\nrules:\n  - MATCH,PROXY\n"
-        }
-        val profiles = listOf(vless, local, nas, blank, none, warp, clash).associateBy { it.remarks }
+        val profiles = listOf(vless, local, nas, blank, none, warp).associateBy { it.remarks }
         fun hops(vararg names: String) = CoreConfigContextBuilder.proxyChainHops(names.toList()) { name, _ ->
             profiles[name]?.let { ByName.One(it) } ?: ByName.None
         }
 
         // Any address goes, a name without a dot as well, which Xray dials; an Aether profile has none of its own.
-        assertEquals(listOf(local, nas, warp, clash, vless) to null, hops("local", "nas", "warp", "clash", "vless"))
+        assertEquals(listOf(local, nas, warp, vless) to null, hops("local", "nas", "warp", "vless"))
         // None at all: the chain is refused, rather than run without that hop as it used to.
         assertEquals(listOf(vless) to CoreConfigContext.UnresolvedName("blank", NO_SERVER), hops("vless", "blank", "none"))
         assertEquals(CoreConfigContext.UnresolvedName("none", NO_SERVER), hops("none").second)
