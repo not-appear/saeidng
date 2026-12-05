@@ -267,7 +267,6 @@ fun MainScreen(
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onDonateClick = { showDonate = true },
                     onAction = onAction,
-<<<<<<< HEAD
                     onMoreMenuAction = { action ->
                         when (action) {
                             MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
