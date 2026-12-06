@@ -26,11 +26,14 @@ object WebDavManager {
      */
     fun init(config: WebDavConfig) {
         cfg = config
+        // SaeidNG: enforce a very long timeout (at least 1 h) even for configs
+        // saved earlier with the old 30 s default, so large backups can finish.
+        val timeout = maxOf(config.timeoutSeconds, 3600L)
         client = OkHttpClient.Builder()
-            .connectTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .readTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .writeTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .callTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
+            .connectTimeout(timeout, TimeUnit.SECONDS)
+            .readTimeout(timeout, TimeUnit.SECONDS)
+            .writeTimeout(timeout, TimeUnit.SECONDS)
+            .callTimeout(timeout, TimeUnit.SECONDS)
             .build()
     }
 
