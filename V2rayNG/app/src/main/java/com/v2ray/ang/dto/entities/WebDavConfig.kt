@@ -5,5 +5,7 @@ data class WebDavConfig(
     val username: String? = null,
     val password: String? = null,
     val remoteBasePath: String = "/",
-    val timeoutSeconds: Long = 30
+    // SaeidNG: very long timeout so large backups (e.g. ~60 MB) can finish
+    // uploading over a slow connection instead of failing at 30 s.
+    val timeoutSeconds: Long = 3600
 )
