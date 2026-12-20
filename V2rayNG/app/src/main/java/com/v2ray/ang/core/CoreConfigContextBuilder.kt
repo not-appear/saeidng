@@ -115,7 +115,7 @@ object CoreConfigContextBuilder {
      * the proxy, or by a profile it may not mean.
      */
     private fun resolveRoutingOutbounds(): Pair<List<CoreConfigContext.ResolvedOutbound>, CoreConfigContext.UnresolvedName?> {
-        val rulesetItems = MmkvManager.decodeRoutingRulesets() ?: return emptyList<CoreConfigContext.ResolvedOutbound>() to null
+        val rulesetItems = SettingsManager.effectiveRoutingRulesets() ?: return emptyList<CoreConfigContext.ResolvedOutbound>() to null
         val resolvedOutbounds = mutableListOf<CoreConfigContext.ResolvedOutbound>()
         val processedTags = mutableSetOf<String>()
         var unresolved: CoreConfigContext.UnresolvedName? = null
@@ -363,7 +363,7 @@ object CoreConfigContextBuilder {
      * outbounds are normalized into three tags only: proxy / direct / block.
      */
     private fun collectRoutingDomainRulesForDns(): List<CoreConfigContext.RoutingDomainRule> {
-        val rulesetItems = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
+        val rulesetItems = SettingsManager.effectiveRoutingRulesets() ?: return emptyList()
         val result = mutableListOf<CoreConfigContext.RoutingDomainRule>()
 
         rulesetItems
@@ -389,7 +389,7 @@ object CoreConfigContextBuilder {
 
     /** PattNG: [rulesets], the stored routing rulesets unless a test passes its own, see CoreConfigContextBuilderTest. */
     internal fun calculateRoutingRegionForDns(
-        rulesets: List<RulesetItem>? = MmkvManager.decodeRoutingRulesets(),
+        rulesets: List<RulesetItem>? = SettingsManager.effectiveRoutingRulesets(),
     ): String? {
         val rulesetItems = rulesets?.filter { it.enabled } ?: return null
         if (rulesetItems.size < 2) {
