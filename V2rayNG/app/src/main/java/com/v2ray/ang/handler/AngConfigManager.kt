@@ -250,7 +250,7 @@ object AngConfigManager {
      * @param append Whether to append the configurations.
      * @return The number of configurations parsed.
      */
-    private fun parseBatchConfig(servers: String?, subid: String, append: Boolean): Int {
+    private fun parseBatchConfig(servers: String?, subid: String, append: Boolean, dryRun: Boolean = false): Int {
         try {
             if (servers == null) {
                 return 0
@@ -280,7 +280,7 @@ object AngConfigManager {
             // PattNG: WebSocket and HTTPUpgrade connect only with alpn http/1.1 or none, which shared links often lack
             allConfigs.forEach(TlsSettingsCheck::fixImportedAlpn)
 
-            if (allConfigs.isNotEmpty()) {
+            if (allConfigs.isNotEmpty() && !dryRun) {
                 commitProfiles(
                     configs = allConfigs.map(::ParsedProfile),
                     subid = subid,
@@ -335,7 +335,7 @@ object AngConfigManager {
      * @param append Whether to append the configurations.
      * @return The number of configurations parsed.
      */
-    private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
+    private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean, dryRun: Boolean = false): Int {
         if (server == null) {
             return 0
         }
@@ -357,7 +357,7 @@ object AngConfigManager {
                             rawConfig = JsonUtil.toJsonPretty(srv) ?: "",
                         )
                     }
-                    commitProfiles(configs, subid, append)
+                    if (!dryRun) commitProfiles(configs, subid, append)
                     return configs.size
                 }
             } catch (e: ProfileStorageException) {
@@ -371,7 +371,7 @@ object AngConfigManager {
                 val config = CustomFmt.parse(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
+                if (!dryRun) commitProfiles(
                     configs = listOf(ParsedProfile(config, server)),
                     subid = subid,
                     append = append,
@@ -388,7 +388,7 @@ object AngConfigManager {
                 val (config, rawOutbound) = CustomOutboundFmt.parse(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
+                if (!dryRun) commitProfiles(
                     configs = listOf(ParsedProfile(config, rawOutbound)),
                     subid = subid,
                     append = append,
@@ -405,7 +405,7 @@ object AngConfigManager {
                 val config = WireguardFmt.parseWireguardConfFile(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
-                commitProfiles(
+                if (!dryRun) commitProfiles(
                     configs = listOf(ParsedProfile(config, server)),
                     subid = subid,
                     append = append,
@@ -505,6 +505,32 @@ object AngConfigManager {
      * @return Subscription update result.
      */
     fun updateConfigViaSub(it: SubscriptionCache): SubscriptionUpdateResult {
+        // SaeidNG: a failed update (network error, garbage or shrunken
+        // response) is retried with backoff; the stored profiles are only
+        // replaced by an accepted response, see SubscriptionGuard. Callers
+        // run this off the main thread (service / IO dispatcher).
+        var result = SubscriptionUpdateResult(failureCount = 1)
+        for (attempt in 1..3) {
+            result = updateConfigViaSubAttempt(it)
+            if (result.configCount > 0 || result.skipCount > 0) return result
+            if (attempt < 3) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Subscription update attempt $attempt failed for ${it.guid}, retrying"
+                )
+                try {
+                    Thread.sleep(if (attempt == 1) 2000L else 5000L)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return result
+                }
+            }
+        }
+        LogUtil.w(AppConfig.TAG, "Subscription update failed after retries for ${it.guid}, keeping last-good profiles")
+        return result
+    }
+
+    private fun updateConfigViaSubAttempt(it: SubscriptionCache): SubscriptionUpdateResult {
         try {
             // Check if disabled
             if (!it.subscription.enabled) {
@@ -528,7 +554,6 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
             val userAgent = it.subscription.userAgent
             val requestHeaders = it.subscription.requestHeaders
             val proxyUsername = SettingsManager.getSocksUsername()
@@ -579,6 +604,19 @@ object AngConfigManager {
                 }
             }
             if (configText.isEmpty()) {
+                return SubscriptionUpdateResult(failureCount = 1)
+            }
+
+            // SaeidNG: count what the response would store before storing any of
+            // it; a garbage, empty, or sharply shrunken response keeps the
+            // last-good profiles instead of replacing them, see SubscriptionGuard.
+            val oldCount = MmkvManager.decodeServerList(it.guid).size
+            val parsedCount = parseConfigViaSub(configText, it.guid, false, dryRun = true)
+            if (!SubscriptionGuard.accept(oldCount, parsedCount)) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Subscription update rejected for ${it.guid}: parsed=$parsedCount stored=$oldCount, keeping last-good profiles"
+                )
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
@@ -643,13 +681,13 @@ object AngConfigManager {
      * @param append Whether to append the configurations.
      * @return The number of configurations parsed.
      */
-    private fun parseConfigViaSub(server: String?, subid: String, append: Boolean): Int {
-        var count = parseBatchConfig(Base64Util.decode(server), subid, append)
+    private fun parseConfigViaSub(server: String?, subid: String, append: Boolean, dryRun: Boolean = false): Int {
+        var count = parseBatchConfig(Base64Util.decode(server), subid, append, dryRun)
         if (count <= 0) {
-            count = parseBatchConfig(server, subid, append)
+            count = parseBatchConfig(server, subid, append, dryRun)
         }
         if (count <= 0) {
-            count = parseCustomConfigServer(server, subid, append)
+            count = parseCustomConfigServer(server, subid, append, dryRun)
         }
         return count
     }
