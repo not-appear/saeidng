@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
 // SaeidNG: the iOS theme style's building blocks (ZedSecure-style). These are only used when
@@ -348,21 +350,21 @@ private fun IosSegment(
     onTabClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val serverFlow = remember(group.id, mainViewModel) {
-        mainViewModel.serversForGroup(group.id)
-    }
-    val servers by serverFlow.collectAsStateWithLifecycle()
-    // SaeidNG: the default group (empty id) never showed a count, as in GroupTabBar.
-    val count = if (group.id.isEmpty()) 0 else servers.size
+    // SaeidNG: stable count from setup, not the asynchronously preloaded page,
+    // so segment widths never change under the user's finger.
+    val count = group.serverCount
     val bringIntoView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val marginPx = with(LocalDensity.current) { 12.dp.toPx() }
     // SaeidNG: bring the selected segment in with room around it, so its raised card
     // never ends up flush against the track's rounded edge.
-    LaunchedEffect(selected, size) {
-        if (selected && size != IntSize.Zero) {
+    // Only when selection changes — reacting to every size change made the
+    // bar fight itself horizontally while counts/pages loaded.
+    LaunchedEffect(selected) {
+        if (selected) {
+            val laidOutSize = snapshotFlow { size }.first { it != IntSize.Zero }
             bringIntoView.bringIntoView(
-                Rect(-marginPx, 0f, size.width + marginPx, size.height.toFloat())
+                Rect(-marginPx, 0f, laidOutSize.width + marginPx, laidOutSize.height.toFloat())
             )
         }
     }
@@ -422,6 +424,7 @@ private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
         horizontalArrangement = Arrangement.Center
     ) {
         Text(
+            modifier = Modifier.weight(1f, fill = false),
             text = remarks,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
@@ -436,7 +439,9 @@ private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (selected) colors.primary else colors.onSurfaceVariant
+                color = if (selected) colors.primary else colors.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

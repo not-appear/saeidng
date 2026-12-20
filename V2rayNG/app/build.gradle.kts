@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 772
+        versionCode = 773
         // SaeidNG: P82 base with pinned 99a179ae core (upstream is 2.4.6).
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6.4"
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6.5"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
