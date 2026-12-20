@@ -167,6 +167,13 @@
         <item>ios</item>
     </string-array>
 
+    <!-- SaeidNG: Iran preset modes, see IranPreset; labels in iran_preset_mode. -->
+    <string-array name="iran_preset_mode_value" translatable="false">
+        <item>own</item>
+        <item>iran</item>
+        <item>global</item>
+    </string-array>
+
     <string-array name="outbound_tag" translatable="false">
         <item>proxy</item>
         <item>direct</item>

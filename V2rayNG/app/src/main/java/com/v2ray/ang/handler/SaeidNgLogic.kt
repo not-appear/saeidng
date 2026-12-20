@@ -132,20 +132,37 @@ object SmartSelect {
 }
 
 /**
- * SaeidNG: the Iran preset, ported from SaeidN. It is its own routing mode:
- * while a preset mode is stored, config generation uses these generated
- * rules instead of the user's routing rulesets, which are left untouched
- * and take over again if the mode is cleared. Turning the preset on stores
- * [MODE_IRAN]; turning it off stores [MODE_GLOBAL] (everything via the
- * tunnel except LAN/private), matching SaeidN. Before the toggle is ever
- * used no mode is stored and the existing routing sets apply unchanged.
+ * SaeidNG: the Iran preset, ported from SaeidN, as a three-state routing
+ * selector. While [MODE_IRAN] or [MODE_GLOBAL] is stored, config generation
+ * uses these generated rules instead of the user's routing rulesets, which
+ * are left untouched. [MODE_OWN] («روتینگ خودم», my own routing) injects
+ * nothing: the user's own rulesets apply exactly as before the preset was
+ * ever used. It is also the default: an unset or unknown stored value
+ * normalizes to [MODE_OWN], so fresh installs and installs that never
+ * touched the preset behave unchanged, and switching back to [MODE_OWN]
+ * from either preset mode restores the user's rules exactly.
  */
 object IranPreset {
 
+    const val MODE_OWN = "own"
     const val MODE_IRAN = "iran"
     const val MODE_GLOBAL = "global"
 
-    fun rules(mode: String?): List<RulesetItem>? = when (mode) {
+    /** The effective mode for a stored value; unset/unknown means [MODE_OWN]. */
+    fun normalize(mode: String?): String = when (mode) {
+        MODE_IRAN, MODE_GLOBAL -> mode
+        else -> MODE_OWN
+    }
+
+    /** The next mode when cycling: own → iran → global → own. */
+    fun next(mode: String?): String = when (normalize(mode)) {
+        MODE_OWN -> MODE_IRAN
+        MODE_IRAN -> MODE_GLOBAL
+        else -> MODE_OWN
+    }
+
+    /** Generated rules for a preset mode, or null for [MODE_OWN] (user's rules). */
+    fun rules(mode: String?): List<RulesetItem>? = when (normalize(mode)) {
         MODE_IRAN -> iranRules()
         MODE_GLOBAL -> globalRules()
         else -> null
