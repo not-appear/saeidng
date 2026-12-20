@@ -55,6 +55,15 @@ sealed interface MainAction {
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+
+    /** SaeidNG: stop the running delay test, keeping partial results. */
+    data object StopTest : MainAction
+
+    /** SaeidNG: health-score the group, real-test the best, connect to the winner. */
+    data object SmartSelect : MainAction
+
+    /** SaeidNG: flip the Iran preset mode, see IranPreset. */
+    data object ToggleIranPreset : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
