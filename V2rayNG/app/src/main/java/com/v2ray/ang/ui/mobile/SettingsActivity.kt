@@ -37,6 +37,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -164,6 +165,9 @@ fun SettingsScreen(
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
     var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+    // SaeidNG: Iran preset mode and smart-select auto-fallback, see SaeidNgLogic.
+    var iranPreset by remember { mutableStateOf(SettingsManager.isIranPresetOn()) }
+    var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
@@ -640,6 +644,21 @@ fun SettingsScreen(
                     summary = stringResource(R.string.summary_pref_auto_sort_after_test),
                     checked = autoSortAfterTest,
                     onCheckedChange = { autoSortAfterTest = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_iran_preset),
+                    summary = stringResource(R.string.summary_pref_iran_preset),
+                    checked = iranPreset,
+                    onCheckedChange = {
+                        iranPreset = it
+                        SettingsManager.setIranPreset(it)
+                    }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_fallback),
+                    summary = stringResource(R.string.summary_pref_auto_fallback),
+                    checked = autoFallback,
+                    onCheckedChange = { autoFallback = it }
                 )
                 }
             }
