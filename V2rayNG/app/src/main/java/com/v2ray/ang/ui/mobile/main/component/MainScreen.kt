@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
@@ -85,6 +87,13 @@ fun MainScreen(
             context.toastError(failureText)
             onAction(MainAction.MoveRefusalShown(moveRefusal))
         }
+    }
+
+    // SaeidNG: smart select / auto-fallback / Iran preset ask to (re)connect
+    // through this counter; RestartService is permission-aware when stopped.
+    val connectRequests by mainViewModel.connectRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(connectRequests) {
+        if (connectRequests > 0) onAction(MainAction.RestartService)
     }
 
     val isDarkTheme = LocalDarkTheme.current
@@ -199,6 +208,9 @@ fun MainScreen(
             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+            MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+            MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+            MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
             MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
         }
@@ -216,6 +228,7 @@ fun MainScreen(
             )
         }
     ) {
+        Box(Modifier.fillMaxSize()) {
         if (themeStyle == ThemeStyle.IOS) {
             IosMainScreen(
                 mainViewModel = mainViewModel,
@@ -278,6 +291,9 @@ fun MainScreen(
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
                             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                            MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+                            MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+                            MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
                             MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
                         }
@@ -361,6 +377,19 @@ fun MainScreen(
                         .align(Alignment.BottomCenter)
                         .onSizeChanged { bottomBarHeightPx = it.height }
                 )
+            }
+        }
+        }
+        // SaeidNG: visible stop button while a delay test runs, both themes;
+        // partial results are kept, see MainViewModel.cancelAllPing.
+        if (uiState.isTesting) {
+            Button(
+                onClick = { onAction(MainAction.StopTest) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+            ) {
+                Text(stringResource(R.string.action_stop_test))
             }
         }
         }

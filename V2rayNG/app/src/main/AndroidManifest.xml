@@ -28,6 +28,8 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- SaeidNG: SSID hash for per-network smart-select memory; normal permission. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -169,6 +171,9 @@
             android:exported="false" />
         <activity
             android:name=".ui.mobile.LogcatActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.mobile.DiagnosticsActivity"
             android:exported="false" />
         <activity
             android:name=".ui.mobile.RoutingSettingActivity"

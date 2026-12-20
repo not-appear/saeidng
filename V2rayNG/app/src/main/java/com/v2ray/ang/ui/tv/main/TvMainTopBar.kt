@@ -57,7 +57,7 @@ import com.v2ray.ang.ui.tv.compose.dpadPopupHorizontalNavigation
 import com.v2ray.ang.ui.tv.compose.dpadTopBarFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 
-internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore)
+internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore, MainMoreMenuAction.Diagnostics)
 
 internal enum class TvToolbarAction {
     Start, Test, Search, Add, Restart, More;
@@ -252,5 +252,8 @@ private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDe
         MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
         MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
         MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+        MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+        MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
+        MainMoreMenuAction.Diagnostics -> Unit // Not shown in the TV menu.
     }
 }

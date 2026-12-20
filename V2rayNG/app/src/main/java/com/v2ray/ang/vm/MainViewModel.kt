@@ -1,7 +1,11 @@
 package com.v2ray.ang.vm
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -24,7 +28,13 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.ProtocolFamily
+import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SmartSelect
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
@@ -56,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.PatternSyntaxException
@@ -173,6 +184,25 @@ class MainViewModel(
 
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
+
+    // SaeidNG: smart auto-select + auto-fallback, ported from SaeidN.
+    private data class PendingSmartSelect(
+        val requestId: String,
+        val candidates: List<SmartSelect.Candidate>,
+        val remarksByGuid: Map<String, String>
+    )
+
+    private var pendingSmartSelect: PendingSmartSelect? = null
+    private var autoFallbackJob: Job? = null
+    private var autoFallbackCooldownUntil = 0L
+
+    /**
+     * SaeidNG: incremented when smart select or auto-fallback chose a server
+     * and the screen must (re)connect; MainScreen observes it and dispatches
+     * the permission-aware restart/start action.
+     */
+    private val _connectRequests = MutableStateFlow(0)
+    val connectRequests: StateFlow<Int> = _connectRequests.asStateFlow()
 
     private val initialPageReady = CompletableDeferred<Unit>()
 
@@ -378,6 +408,9 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            MainAction.StopTest -> cancelAllPing()
+            MainAction.SmartSelect -> smartSelect()
+            MainAction.ToggleIranPreset -> toggleIranPreset()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -1153,6 +1186,7 @@ class MainViewModel(
 
     // ---------- Testing ----------
     fun cancelAllPing() {
+        pendingSmartSelect = null
         bulkTestJob?.cancel()
         bulkTestJob = null
         testRequests.cancelBulk()
@@ -1340,10 +1374,204 @@ class MainViewModel(
     private fun onTestsFinished(requestId: String) {
         if (testRequests.completeBulk(requestId) == null) return
         resetTestStatus()
+        // SaeidNG: a smart-select test just finished: pick and connect.
+        pendingSmartSelect?.takeIf { it.requestId == requestId }?.let { pending ->
+            pendingSmartSelect = null
+            finishSmartSelect(pending)
+        }
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })
         }
+    }
+
+
+    // ---------- SaeidNG: smart auto-select, Iran preset, auto-fallback ----------
+
+    /**
+     * SaeidNG: health-scores the current group from stored delays and
+     * protocol family (diagnostics verdicts deprioritize suspected
+     * families), real-tests the best candidates through the existing delay
+     * test service, then selects the winner and asks the screen to connect.
+     * Stopping the test cancels the selection; partial results stay stored.
+     */
+    fun smartSelect() {
+        cancelAllPing()
+        val groupId = uiState.value.selectedGroupId
+        viewModelScope.launch {
+            awaitGroupFullyLoaded(groupId)
+            val servers = currentServers()
+            if (servers.isEmpty()) {
+                toast(R.string.smart_select_none)
+                return@launch
+            }
+            val lastWinner = lastSmartWinner()
+            val candidates = servers.map { server ->
+                SmartSelect.Candidate(
+                    guid = server.guid,
+                    delayMillis = server.testDelayMillis,
+                    family = SmartSelect.familyOf(server.profile),
+                    isLastWinner = server.guid == lastWinner
+                )
+            }
+            val ranked = SmartSelect.rank(
+                candidates,
+                udpSuspected = MmkvManager.decodeSettingsBool(AppConfig.PREF_DIAG_UDP_SUSPECTED, false),
+                plainSuspected = MmkvManager.decodeSettingsBool(AppConfig.PREF_DIAG_PLAIN_SUSPECTED, false),
+                limit = 15
+            )
+            val guids = ranked.map { it.guid }
+            val request = testRequests.beginBulk(groupId)
+            pendingSmartSelect = PendingSmartSelect(
+                requestId = request.id,
+                candidates = ranked,
+                remarksByGuid = servers.associate { it.guid to it.profile.remarks }
+            )
+            _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
+            toast(R.string.smart_select_testing)
+            val message = TestServiceMessage(
+                key = AppConfig.MSG_MEASURE_CONFIG_START,
+                subscriptionId = groupId,
+                serverGuids = guids
+            )
+            bulkTestJob = viewModelScope.launch {
+                withContext(ioDispatcher) { clearAllTestDelayResults(guids) }
+                sendMsg2TestService(message, request.id)
+            }
+        }
+    }
+
+    private fun finishSmartSelect(pending: PendingSmartSelect) {
+        viewModelScope.launch(ioDispatcher) {
+            val measured = pending.candidates.map { candidate ->
+                candidate.copy(
+                    delayMillis = decodeAffiliationInfo(candidate.guid)?.testDelayMillis ?: 0L
+                )
+            }
+            val winner = SmartSelect.winner(
+                measured,
+                udpSuspected = MmkvManager.decodeSettingsBool(AppConfig.PREF_DIAG_UDP_SUSPECTED, false),
+                plainSuspected = MmkvManager.decodeSettingsBool(AppConfig.PREF_DIAG_PLAIN_SUSPECTED, false)
+            )
+            withContext(Dispatchers.Main) {
+                if (winner == null) {
+                    toast(R.string.smart_select_none)
+                } else {
+                    updateSelectedGuid(winner.guid)
+                    rememberSmartWinner(winner.guid)
+                    toast(
+                        getString(
+                            R.string.smart_select_done,
+                            pending.remarksByGuid[winner.guid].orEmpty(),
+                            winner.delayMillis
+                        )
+                    )
+                    _connectRequests.update { it + 1 }
+                }
+            }
+        }
+    }
+
+    /** SaeidNG: per-network memory of the last smart-select winner. */
+    private fun networkKey(): String {
+        val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val type = when {
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cell"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "eth"
+            else -> "other"
+        }
+        val ssid = try {
+            val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            wifi?.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        } catch (e: Exception) {
+            null
+        }
+        val raw = if (ssid != null) "$type:$ssid" else type
+        val hash = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return hash.take(16)
+    }
+
+    private fun lastSmartWinner(): String? =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_SMART_WINNER_PREFIX + networkKey())
+
+    private fun rememberSmartWinner(guid: String) {
+        MmkvManager.encodeSettings(AppConfig.PREF_SMART_WINNER_PREFIX + networkKey(), guid)
+    }
+
+    /** SaeidNG: flip the Iran preset; a running tunnel restarts to apply it. */
+    fun toggleIranPreset() {
+        val on = !SettingsManager.isIranPresetOn()
+        SettingsManager.setIranPreset(on)
+        toast(if (on) R.string.toast_iran_preset_on else R.string.toast_iran_preset_off)
+        if (uiState.value.isRunning) _connectRequests.update { it + 1 }
+    }
+
+    /**
+     * SaeidNG: while connected and enabled, fetch through the local proxy
+     * every minute; after two failures in a row switch to the next best
+     * server of the current group and reconnect, with a five-minute
+     * cooldown so a bad network cannot make it flap.
+     */
+    private fun startAutoFallbackIfEnabled() {
+        if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)) return
+        if (autoFallbackJob?.isActive == true) return
+        autoFallbackJob = viewModelScope.launch {
+            var failures = 0
+            while (uiState.value.isRunning) {
+                delay(60_000)
+                if (!uiState.value.isRunning || uiState.value.isTesting) continue
+                val ok = withContext(ioDispatcher) {
+                    HttpUtil.getUrlContent(
+                        UrlContentRequest(
+                            url = SettingsManager.getDelayTestUrl(),
+                            timeout = 8000,
+                            httpPort = SettingsManager.getHttpPort(),
+                            proxyUsername = SettingsManager.getSocksUsername(),
+                            proxyPassword = SettingsManager.getSocksPassword()
+                        )
+                    ) != null
+                }
+                if (ok) {
+                    failures = 0
+                    continue
+                }
+                failures++
+                if (failures < 2 || System.currentTimeMillis() < autoFallbackCooldownUntil) continue
+                failures = 0
+                autoFallbackCooldownUntil = System.currentTimeMillis() + 5 * 60_000
+                switchToNextBest()
+            }
+        }
+    }
+
+    private fun stopAutoFallback() {
+        autoFallbackJob?.cancel()
+        autoFallbackJob = null
+    }
+
+    private fun switchToNextBest() {
+        val selected = uiState.value.selectedGuid
+        val candidates = currentServers()
+            .filter { it.guid != selected }
+            .map { server ->
+                SmartSelect.Candidate(
+                    guid = server.guid,
+                    delayMillis = server.testDelayMillis,
+                    family = SmartSelect.familyOf(server.profile)
+                )
+            }
+        val next = SmartSelect.winner(candidates)
+            ?: SmartSelect.rank(candidates, limit = 1).firstOrNull()
+            ?: return
+        LogUtil.w(AppConfig.TAG, "Auto-fallback: switching server after repeated health-check failures")
+        updateSelectedGuid(next.guid)
+        rememberSmartWinner(next.guid)
+        toast(R.string.toast_auto_fallback_switched)
+        _connectRequests.update { it + 1 }
     }
 
     fun triggerLocateSelectedServer() {
@@ -1371,6 +1599,8 @@ class MainViewModel(
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
+        // SaeidNG: auto-fallback watches only while connected.
+        if (running) startAutoFallbackIfEnabled() else stopAutoFallback()
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
@@ -1387,6 +1617,7 @@ class MainViewModel(
         reloadJob?.cancel()
         filterJob?.cancel()
         groupFillJobs.values.forEach { it.cancel() }
+        stopAutoFallback()
         cancelAllPing()
         dataSource.close()
         super.onCleared()
