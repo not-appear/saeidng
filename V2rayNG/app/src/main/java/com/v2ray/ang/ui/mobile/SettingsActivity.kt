@@ -171,8 +171,8 @@ fun SettingsScreen(
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
     var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
-    // SaeidNG: Iran preset mode and smart-select auto-fallback, see SaeidNgLogic.
-    var iranPreset by remember { mutableStateOf(SettingsManager.isIranPresetOn()) }
+    // SaeidNG: Iran preset three-state mode and smart-select auto-fallback, see SaeidNgLogic.
+    var iranPresetMode by remember { mutableStateOf(SettingsManager.getIranPresetMode()) }
     var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
 
     val isVpn = mode == VPN
@@ -213,6 +213,9 @@ fun SettingsScreen(
     val observatoryLeastLoadMethodValues = stringArrayResource(R.array.observatory_least_load_method).toList()
     val modeEntries = stringArrayResource(R.array.mode_entries).toList()
     val modeValues = stringArrayResource(R.array.mode_value).toList()
+    // SaeidNG: the Iran preset entries (own / iran / global), see IranPreset.
+    val iranPresetEntries = stringArrayResource(R.array.iran_preset_mode).toList()
+    val iranPresetValues = stringArrayResource(R.array.iran_preset_mode_value).toList()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -693,13 +696,14 @@ fun SettingsScreen(
                     checked = autoSortAfterTest,
                     onCheckedChange = { autoSortAfterTest = it }
                 )
-                SettingsSwitchItem(
+                SettingsListItem(
                     title = stringResource(R.string.title_pref_iran_preset),
-                    summary = stringResource(R.string.summary_pref_iran_preset),
-                    checked = iranPreset,
-                    onCheckedChange = {
-                        iranPreset = it
-                        SettingsManager.setIranPreset(it)
+                    entries = iranPresetEntries,
+                    values = iranPresetValues,
+                    selectedValue = iranPresetMode,
+                    onSelected = {
+                        iranPresetMode = it
+                        SettingsManager.setIranPresetMode(it)
                     }
                 )
                 SettingsSwitchItem(
