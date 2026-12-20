@@ -10,6 +10,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
+import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItemsWithLabel
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
 
@@ -85,7 +86,7 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) {
     val currentLabel = modeLabels.getOrNull(modeValues.indexOf(currentMode)).orEmpty()
     val iranPresetLabel = stringResource(R.string.title_pref_iran_preset) +
         if (currentLabel.isEmpty()) "" else ": $currentLabel"
-    AppDropdownMenuItems(
+    AppDropdownMenuItemsWithLabel(
         items = MainMoreMenuAction.entries,
         label = { action ->
             if (action == MainMoreMenuAction.IranPresetToggle) iranPresetLabel
