@@ -243,14 +243,16 @@ private fun DiagnosticsSections(report: DiagnosticsManager.Report) {
     val familiesDetail = if (report.families.isEmpty()) {
         stringResource(R.string.diag_protocols_none)
     } else {
-        report.families.joinToString("\n") { result ->
-            stringResource(
+        val familyLines = mutableListOf<String>()
+        for (result in report.families) {
+            familyLines += stringResource(
                 R.string.diag_family_result,
                 familyLabel(result.family),
                 result.reachable,
                 result.sampled
             )
         }
+        familyLines.joinToString("\n")
     }
     val familiesVerdict = when {
         report.families.isEmpty() -> DiagnosticsManager.Verdict.NA
