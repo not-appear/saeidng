@@ -150,4 +150,35 @@ class SaeidNgLogicTest {
         assertNull(IranPreset.rules(""))
         assertNull(IranPreset.rules("something-else"))
     }
+
+    @Test
+    fun iranPreset_ownModeKeepsUserRulesExactly() {
+        // «روتینگ خودم» injects no generated rules, exactly like unset, so
+        // config generation falls back to the user's stored rulesets.
+        assertNull(IranPreset.rules(IranPreset.MODE_OWN))
+        assertEquals(IranPreset.rules(null), IranPreset.rules(IranPreset.MODE_OWN))
+    }
+
+    @Test
+    fun iranPreset_normalizeDefaultsToOwn() {
+        assertEquals(IranPreset.MODE_OWN, IranPreset.normalize(null))
+        assertEquals(IranPreset.MODE_OWN, IranPreset.normalize(""))
+        assertEquals(IranPreset.MODE_OWN, IranPreset.normalize("something-else"))
+        assertEquals(IranPreset.MODE_OWN, IranPreset.normalize(IranPreset.MODE_OWN))
+        // Modes stored by 2.4.6.3 keep their meaning.
+        assertEquals(IranPreset.MODE_IRAN, IranPreset.normalize(IranPreset.MODE_IRAN))
+        assertEquals(IranPreset.MODE_GLOBAL, IranPreset.normalize(IranPreset.MODE_GLOBAL))
+    }
+
+    @Test
+    fun iranPreset_cycleReturnsToOwn() {
+        assertEquals(IranPreset.MODE_IRAN, IranPreset.next(IranPreset.MODE_OWN))
+        assertEquals(IranPreset.MODE_GLOBAL, IranPreset.next(IranPreset.MODE_IRAN))
+        assertEquals(IranPreset.MODE_OWN, IranPreset.next(IranPreset.MODE_GLOBAL))
+        // Unset cycles like own, and a full cycle restores the user's rules.
+        assertEquals(IranPreset.MODE_IRAN, IranPreset.next(null))
+        val cycled = IranPreset.next(IranPreset.next(IranPreset.next(null)))
+        assertEquals(IranPreset.MODE_OWN, cycled)
+        assertNull(IranPreset.rules(cycled))
+    }
 }

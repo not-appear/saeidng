@@ -62,7 +62,7 @@ sealed interface MainAction {
     /** SaeidNG: health-score the group, real-test the best, connect to the winner. */
     data object SmartSelect : MainAction
 
-    /** SaeidNG: flip the Iran preset mode, see IranPreset. */
+    /** SaeidNG: cycle the Iran preset mode own → iran → global, see IranPreset. */
     data object ToggleIranPreset : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
