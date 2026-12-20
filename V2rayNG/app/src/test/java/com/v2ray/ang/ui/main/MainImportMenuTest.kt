@@ -11,7 +11,7 @@ class MainImportMenuTest {
 
     @Test
     fun tvMoreMenuLeavesRestartToTheToolbarAndOmitsDeleteAll() {
-        assertEquals(listOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore),
+        assertEquals(listOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.Diagnostics, MainMoreMenuAction.UpdateSubscriptionsMore),
             MainMoreMenuAction.entries - tvMoreMenuActions.toSet())
     }
 
