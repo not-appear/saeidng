@@ -33,6 +33,9 @@ interface MainDataSource : Closeable {
     fun getSubscriptionItem(id: String): SubscriptionItem?
 
     fun getServerGuidList(groupId: String): List<String>
+
+    /** SaeidNG: stable tab count without loading the group's page; see GroupMapItem.serverCount. */
+    fun getServerCount(groupId: String): Int = 0
     fun decodeServerConfig(guid: String): ProfileItem?
     fun decodeAffiliationInfo(guid: String): ServerAffiliationInfo?
 
