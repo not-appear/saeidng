@@ -155,6 +155,9 @@ class MainRepository(
             MmkvManager.decodeServerList(groupId)
         }
 
+    override fun getServerCount(groupId: String): Int =
+        if (groupId.isEmpty()) 0 else MmkvManager.decodeServerList(groupId).size
+
     override fun decodeServerConfig(guid: String): ProfileItem? =
         MmkvManager.decodeServerConfig(guid)
 
