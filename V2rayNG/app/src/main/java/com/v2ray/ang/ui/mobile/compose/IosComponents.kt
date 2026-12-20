@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -415,7 +414,7 @@ private fun IosSegment(
 }
 
 @Composable
-private fun RowScope.IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
+private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
     // SaeidNG: no fillMaxWidth here — the segment is measured at a fixed width by
     // IosSegmentsLayout, and the content is centred inside it by its parent Box, so a
