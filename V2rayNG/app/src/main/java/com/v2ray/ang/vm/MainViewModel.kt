@@ -763,7 +763,7 @@ class MainViewModel(
                     GroupMapItem(
                         id = it.guid,
                         remarks = it.subscription.remarks,
-                        serverCount = if (it.guid.isEmpty()) 0 else getServerGuidList(it.guid).size,
+                        serverCount = dataSource.getServerCount(it.guid),
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
