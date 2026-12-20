@@ -300,7 +300,7 @@ private fun buildReportText(report: DiagnosticsManager.Report): String {
     lines += "${stringResource(R.string.diag_section_sni)}: ${verdictText(report.sni.verdict)} " +
         "(${stringResource(R.string.diag_sni_detail, reachableText(report.sni.controlOk), reachableText(report.sni.filteredOk))})"
     lines += "${stringResource(R.string.diag_section_protocols)}:"
-    report.families.forEach { result ->
+    for (result in report.families) {
         lines += "  " + stringResource(
             R.string.diag_family_result,
             familyLabel(result.family),
