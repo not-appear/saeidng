@@ -31,7 +31,6 @@ import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.MmkvManager
-import com.v2ray.ang.handler.ProtocolFamily
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SmartSelect
 import com.v2ray.ang.util.HttpUtil
@@ -1490,7 +1489,6 @@ class MainViewModel(
         }
         val ssid = try {
             val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            @Suppress("DEPRECATION")
             wifi?.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
         } catch (e: Exception) {
             null
