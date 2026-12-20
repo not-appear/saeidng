@@ -30,6 +30,7 @@ import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SmartSelect
@@ -1500,11 +1501,21 @@ class MainViewModel(
         MmkvManager.encodeSettings(AppConfig.PREF_SMART_WINNER_PREFIX + networkKey(), guid)
     }
 
-    /** SaeidNG: flip the Iran preset; a running tunnel restarts to apply it. */
+    /**
+     * SaeidNG: cycle the Iran preset own → iran → global → own; a running
+     * tunnel restarts to apply it. The toast names the mode just entered,
+     * including «روتینگ خودم» when the user's own rules take over again.
+     */
     fun toggleIranPreset() {
-        val on = !SettingsManager.isIranPresetOn()
-        SettingsManager.setIranPreset(on)
-        toast(if (on) R.string.toast_iran_preset_on else R.string.toast_iran_preset_off)
+        val mode = IranPreset.next(SettingsManager.getIranPresetMode())
+        SettingsManager.setIranPresetMode(mode)
+        toast(
+            when (mode) {
+                IranPreset.MODE_IRAN -> R.string.toast_iran_preset_on
+                IranPreset.MODE_GLOBAL -> R.string.toast_iran_preset_off
+                else -> R.string.toast_iran_preset_own
+            }
+        )
         if (uiState.value.isRunning) _connectRequests.update { it + 1 }
     }
 

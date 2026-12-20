@@ -864,17 +864,22 @@
     <!-- SaeidNG: features ported from SaeidN -->
     <string name="menu_smart_select">انتخاب هوشمند خودکار</string>
     <string name="menu_diagnostics">عیب‌یابی شبکه</string>
-    <string name="menu_iran_preset_toggle">پریست ایران روشن/خاموش</string>
+    <string name="menu_iran_preset_toggle">پریست ایران: تغییر حالت</string>
     <string name="action_stop_test">توقف تست</string>
     <string name="smart_select_testing">انتخاب هوشمند: در حال تست بهترین گزینه‌ها…</string>
     <string name="smart_select_none">انتخاب هوشمند: هیچ سروری پاسخ نداد</string>
     <string name="smart_select_done">انتخاب هوشمند «%1$s» را برگزید (%2$d میلی‌ثانیه)</string>
     <string name="title_pref_iran_preset">پریست ایران</string>
-    <string name="summary_pref_iran_preset">روشن: سایت‌های ایرانی (بانکی، دولتی، .ir) و شبکه محلی مستقیم، بقیه از تونل. خاموش: همه‌چیز از تونل به‌جز شبکه محلی. قوانین مسیریابی خودتان نگه داشته می‌شوند.</string>
+    <string-array name="iran_preset_mode">
+        <item>روتینگ خودم</item>
+        <item>ایران مستقیم</item>
+        <item>همه از تونل</item>
+    </string-array>
     <string name="title_pref_auto_fallback">جابه‌جایی خودکار هنگام خرابی</string>
     <string name="summary_pref_auto_fallback">هنگام اتصال، وضعیت اتصال مرتب بررسی می‌شود و پس از چند خرابی پیاپی به بهترین سرور بعدی می‌رود.</string>
-    <string name="toast_iran_preset_on">پریست ایران روشن شد: ترافیک ایران مستقیم</string>
-    <string name="toast_iran_preset_off">پریست ایران خاموش شد: همه‌چیز از تونل به‌جز شبکه محلی</string>
+    <string name="toast_iran_preset_own">روتینگ خودم: قوانین مسیریابی خودتان اعمال می‌شود</string>
+    <string name="toast_iran_preset_on">ایران مستقیم: ترافیک ایران مستقیم، بقیه از تونل</string>
+    <string name="toast_iran_preset_off">همه از تونل به‌جز شبکه محلی</string>
     <string name="toast_auto_fallback_switched">اتصال خراب بود، سرور عوض شد</string>
     <string name="diag_title">عیب‌یابی شبکه</string>
     <string name="diag_run">شروع عیب‌یابی</string>
