@@ -39,6 +39,10 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     SortByTestResults(R.string.title_sort_by_test_results),
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
+    // SaeidNG: ported from SaeidN.
+    SmartSelect(R.string.menu_smart_select),
+    Diagnostics(R.string.menu_diagnostics),
+    IranPresetToggle(R.string.menu_iran_preset_toggle),
     UpdateSubscriptions(R.string.title_sub_update),
     UpdateSubscriptionsMore(R.string.title_sub_update_more)
 }
