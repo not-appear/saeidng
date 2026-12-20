@@ -67,6 +67,31 @@ object SettingsManager {
     }
 
     /**
+     * SaeidNG: the Iran preset mode, see [IranPreset]. Null until the toggle
+     * is first used, in which case the user's own routing rulesets apply.
+     */
+    fun getIranPresetMode(): String? =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_IRAN_PRESET_MODE)
+
+    fun isIranPresetOn(): Boolean = getIranPresetMode() == IranPreset.MODE_IRAN
+
+    /** SaeidNG: on stores the Iran preset, off stores global; see [IranPreset]. */
+    fun setIranPreset(on: Boolean) {
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_IRAN_PRESET_MODE,
+            if (on) IranPreset.MODE_IRAN else IranPreset.MODE_GLOBAL
+        )
+    }
+
+    /**
+     * SaeidNG: the routing rulesets config generation must use: the Iran
+     * preset's generated rules while a preset mode is stored, otherwise the
+     * user's stored rulesets, which the preset never modifies.
+     */
+    fun effectiveRoutingRulesets(): List<RulesetItem>? =
+        IranPreset.rules(getIranPresetMode()) ?: MmkvManager.decodeRoutingRulesets()
+
+    /**
      * Initialize routing rulesets.
      * @param context The application context.
      */

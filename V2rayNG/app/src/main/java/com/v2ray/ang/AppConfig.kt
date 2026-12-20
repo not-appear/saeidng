@@ -111,6 +111,17 @@ object AppConfig {
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
     const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
 
+    // SaeidNG: features ported from SaeidN (Windows), see SaeidNgLogic.
+    /** Iran preset mode: unset (existing routing sets), "iran", or "global"; see IranPreset. */
+    const val PREF_IRAN_PRESET_MODE = "pref_iran_preset_mode"
+    /** Smart auto-select: switch away from a failing server while connected. Default off. */
+    const val PREF_AUTO_FALLBACK_ENABLED = "pref_auto_fallback_enabled"
+    /** Last smart-select winner per network, key suffix is the network key hash. */
+    const val PREF_SMART_WINNER_PREFIX = "pref_smart_winner_"
+    /** Diagnostics verdicts that deprioritize families in smart auto-select. */
+    const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
+    const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"
+
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
 
