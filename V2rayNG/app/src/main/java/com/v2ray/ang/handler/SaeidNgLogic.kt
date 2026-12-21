@@ -427,7 +427,8 @@ object DirectExceptions {
     private fun domainWildcard(host: String): String? {
         if ('*' !in host) return null
         val labels = host.split('.')
-        if (labels.size < 2 || labels.last() == "*" || labels.none { it != "*" }) return null
+        // All-numeric labels are an IP shape (192.*.14.*), not a domain.
+        if (labels.size < 2 || labels.last() == "*" || labels.none { l -> l.any { it.isLetter() } }) return null
         if (!labels.all {
                 it == "*" || (it.length in 1..63 && !it.startsWith('-') && !it.endsWith('-') &&
                     it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' })
