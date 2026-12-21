@@ -189,7 +189,12 @@ object DirectExceptions {
         if ('/' in entry) {
             val hostPart = entry.substringBefore('/').removeSurrounding("[", "]")
             val suffix = entry.substringAfter('/')
-            if (!((isIpv4(hostPart) || isIpv6(hostPart)) && suffix.isNotEmpty() && suffix.all { it.isDigit() })) {
+            val numericSuffix = suffix.isNotEmpty() && suffix.all { it.isDigit() }
+            if (numericSuffix && !isIpv4(hostPart) && !isIpv6(hostPart)) {
+                // Looks like a CIDR on a domain: a mistake, not a URL path.
+                return null
+            }
+            if (!numericSuffix) {
                 entry = entry.substringBefore('/')
             }
         }
