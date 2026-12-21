@@ -42,6 +42,7 @@ import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
+import com.v2ray.ang.ui.mobile.compose.DirectExceptionsDialog
 import com.v2ray.ang.ui.mobile.compose.IosSettingsGroupCard
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
@@ -173,6 +174,9 @@ fun SettingsScreen(
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
     // SaeidNG: Iran preset three-state mode and smart-select auto-fallback, see SaeidNgLogic.
     var iranPresetMode by remember { mutableStateOf(SettingsManager.getIranPresetMode()) }
+    // SaeidNG: the editable direct exceptions list, see DirectExceptions.
+    var directExceptions by remember { mutableStateOf(SettingsManager.getDirectExceptions()) }
+    var showDirectExceptions by remember { mutableStateOf(false) }
     var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
 
     val isVpn = mode == VPN
@@ -706,6 +710,15 @@ fun SettingsScreen(
                         SettingsManager.setIranPresetMode(it)
                     }
                 )
+                SettingsMenuItem(
+                    title = stringResource(R.string.title_pref_direct_exceptions),
+                    subtitle = if (directExceptions.isEmpty()) {
+                        stringResource(R.string.summary_pref_direct_exceptions_empty)
+                    } else {
+                        stringResource(R.string.summary_pref_direct_exceptions_count, directExceptions.size)
+                    },
+                    onClick = { showDirectExceptions = true }
+                )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_fallback),
                     summary = stringResource(R.string.summary_pref_auto_fallback),
@@ -768,5 +781,17 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
         }
+    }
+
+    if (showDirectExceptions) {
+        DirectExceptionsDialog(
+            entries = directExceptions,
+            onEntriesChange = {
+                directExceptions = it
+                SettingsManager.setDirectExceptions(it)
+                SettingsChangeManager.makeRestartService()
+            },
+            onDismiss = { showDirectExceptions = false }
+        )
     }
 }
