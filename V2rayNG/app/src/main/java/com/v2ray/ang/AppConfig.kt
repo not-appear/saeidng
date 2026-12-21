@@ -114,6 +114,8 @@ object AppConfig {
     // SaeidNG: features ported from SaeidN (Windows), see SaeidNgLogic.
     /** Iran preset mode: "own" (user's routing sets; also unset), "iran", or "global"; see IranPreset. */
     const val PREF_IRAN_PRESET_MODE = "pref_iran_preset_mode"
+    /** Direct exceptions («استثناهای مستقیم»), one domain/IP per line; see DirectExceptions. */
+    const val PREF_DIRECT_EXCEPTIONS = "pref_direct_exceptions"
     /** Smart auto-select: switch away from a failing server while connected. Default off. */
     const val PREF_AUTO_FALLBACK_ENABLED = "pref_auto_fallback_enabled"
     /** Last smart-select winner per network, key suffix is the network key hash. */
