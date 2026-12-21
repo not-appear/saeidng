@@ -247,6 +247,13 @@ object DirectExceptions {
             cidr != null -> null
             wildcardIpv4(host) != null -> wildcardIpv4(host)
             ipRange(host) != null -> ipRange(host)
+            // A reversed or malformed IP range is a mistake, not a domain
+            // whose labels happen to be numeric around a hyphen.
+            host.split('-').let { sides ->
+                sides.size == 2 && sides.all { side ->
+                    '.' in side && side.all { it.isDigit() || it == '.' }
+                }
+            } -> null
             domainWildcard(host.lowercase()) != null -> domainWildcard(host.lowercase())
             isDomain(host.lowercase()) -> host.lowercase()
             else -> null
