@@ -218,6 +218,56 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun directExceptions_normalizeWildcardsAndRanges() {
+        assertEquals("192.168.14.0/24", DirectExceptions.normalize("192.168.14.*"))
+        assertEquals("192.168.0.0/16", DirectExceptions.normalize("192.168.*.*"))
+        assertEquals("192.0.0.0/8", DirectExceptions.normalize("192.*.*.*"))
+        assertEquals("0.0.0.0/0", DirectExceptions.normalize("*.*.*.*"))
+        assertEquals("example.com", DirectExceptions.normalize("*.*.example.com"))
+        assertEquals(
+            "regexp:^sub\\.[^.]+\\.example\\.com$",
+            DirectExceptions.normalize("sub.*.example.com")
+        )
+        assertEquals(
+            "192.168.14.1-192.168.14.254",
+            DirectExceptions.normalize("192.168.14.1-192.168.14.254")
+        )
+        assertEquals(
+            "192.168.14.1-192.168.14.254",
+            DirectExceptions.normalize("192.168.14.1-254")
+        )
+        assertEquals(
+            "192.168.14.1-192.168.14.254",
+            DirectExceptions.normalize("۱۹۲.۱۶۸.۱۴.۱-۱۹۲.۱۶۸.۱۴.۲۵۴")
+        )
+        assertNull(DirectExceptions.normalize("192.*.14.*"))
+        assertNull(DirectExceptions.normalize("192.168.14.254-192.168.14.1"))
+        assertNull(DirectExceptions.normalize("example.*"))
+        assertNull(DirectExceptions.normalize("999.168.14.*"))
+    }
+
+    @Test
+    fun directExceptions_rangeExpandsToCidrsInRules() {
+        val rules = DirectExceptions.rules(
+            listOf("192.168.14.*", "192.168.14.1-192.168.14.254", "*.example.com")
+        )
+        assertEquals(listOf("domain:example.com"), rules[0].domain)
+        // The /24 from the wildcard covers the expanded range pieces; both
+        // forms are present because entries are kept as the user wrote them.
+        assertTrue("192.168.14.0/24" in rules[1].ip.orEmpty())
+        assertTrue("192.168.14.128/26" in rules[1].ip.orEmpty())
+        assertTrue("192.168.14.1/32" in rules[1].ip.orEmpty())
+        assertTrue(rules[1].ip.orEmpty().none { '-' in it || '*' in it })
+        val stored = DirectExceptions.serialize(
+            DirectExceptions.parse("192.168.14.*\n192.168.14.1-254\nsub.*.example.com")
+        )
+        assertEquals(
+            listOf("192.168.14.0/24", "192.168.14.1-192.168.14.254", "regexp:^sub\\.[^.]+\\.example\\.com$"),
+            DirectExceptions.parse(stored)
+        )
+    }
+
+    @Test
     fun directExceptions_parseSerializeRoundTrip() {
         val stored = "example.com\n1.2.3.0/24\nEXAMPLE.com\ngarbage entry\n"
         val entries = DirectExceptions.parse(stored)
