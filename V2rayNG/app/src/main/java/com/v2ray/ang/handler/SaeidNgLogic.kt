@@ -203,7 +203,11 @@ object DirectExceptions {
                 entry = entry.substringBefore('/')
             }
         }
-        while (entry.startsWith("*.")) entry = entry.removePrefix("*.")
+        // Strip a domain wildcard prefix, but never from an IPv4 wildcard
+        // like *.*.*.*, whose remainder has no letters.
+        while (entry.startsWith("*.") && entry.drop(2).any { it.isLetter() }) {
+            entry = entry.removePrefix("*.")
+        }
         entry = entry.removeSuffix(".")
         // host:port, but never an IPv6 literal (several colons) or [v6]:port.
         if (entry.startsWith("[")) {
