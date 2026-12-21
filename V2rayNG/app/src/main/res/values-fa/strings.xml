@@ -875,6 +875,17 @@
         <item>ایران مستقیم</item>
         <item>همه از تونل</item>
     </string-array>
+    <string name="title_pref_direct_exceptions">استثناهای مستقیم</string>
+    <string name="summary_pref_direct_exceptions_empty">سایت یا آی‌پی‌ای که همیشه مستقیم و بدون وی‌پی‌ان رد شود؛ در همه حالت‌های پریست ایران اول از همه اعمال می‌شود.</string>
+    <string name="summary_pref_direct_exceptions_count">%1$d مورد؛ همیشه مستقیم و بدون وی‌پی‌ان، در همه حالت‌های پریست ایران.</string>
+    <string name="direct_exceptions_hint">هر مورد یک دامنه (example.com) یا آی‌پی (1.2.3.4) یا بازه آی‌پی (1.2.3.0/24) باشد. دامنه و همه زیردامنه‌هایش مستقیم رد می‌شوند.</string>
+    <string name="direct_exceptions_add_hint">دامنه یا آی‌پی جدید</string>
+    <string name="direct_exceptions_add">افزودن</string>
+    <string name="direct_exceptions_edit">ویرایش</string>
+    <string name="direct_exceptions_delete">حذف</string>
+    <string name="direct_exceptions_empty">هنوز موردی اضافه نشده است.</string>
+    <string name="direct_exceptions_invalid">دامنه یا آی‌پی معتبر نیست.</string>
+    <string name="direct_exceptions_duplicate">این مورد قبلاً در لیست هست.</string>
     <string name="title_pref_auto_fallback">جابه‌جایی خودکار هنگام خرابی</string>
     <string name="summary_pref_auto_fallback">هنگام اتصال، وضعیت اتصال مرتب بررسی می‌شود و پس از چند خرابی پیاپی به بهترین سرور بعدی می‌رود.</string>
     <string name="toast_iran_preset_own">روتینگ خودم: قوانین مسیریابی خودتان اعمال می‌شود</string>

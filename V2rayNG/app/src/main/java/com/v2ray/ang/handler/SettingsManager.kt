@@ -79,12 +79,31 @@ object SettingsManager {
     }
 
     /**
-     * SaeidNG: the routing rulesets config generation must use: the Iran
-     * preset's generated rules while a preset mode is stored, otherwise the
-     * user's stored rulesets, which the preset never modifies.
+     * SaeidNG: the user's direct exceptions («استثناهای مستقیم»), see
+     * [DirectExceptions]. Stored in settings storage, so backup/restore,
+     * which archives every MMKV store, carries them with everything else.
      */
-    fun effectiveRoutingRulesets(): List<RulesetItem>? =
-        IranPreset.rules(getIranPresetMode()) ?: MmkvManager.decodeRoutingRulesets()
+    fun getDirectExceptions(): List<String> =
+        DirectExceptions.parse(MmkvManager.decodeSettingsString(AppConfig.PREF_DIRECT_EXCEPTIONS))
+
+    /** SaeidNG: store the direct exceptions, normalized and de-duplicated. */
+    fun setDirectExceptions(entries: List<String>) {
+        val normalized = entries.mapNotNull { DirectExceptions.normalize(it) }.distinct()
+        MmkvManager.encodeSettings(AppConfig.PREF_DIRECT_EXCEPTIONS, DirectExceptions.serialize(normalized))
+    }
+
+    /**
+     * SaeidNG: the routing rulesets config generation must use: the direct
+     * exceptions first in every mode, then the Iran preset's generated rules
+     * while a preset mode is stored, otherwise the user's stored rulesets,
+     * which the preset never modifies.
+     */
+    fun effectiveRoutingRulesets(): List<RulesetItem>? {
+        val base = IranPreset.rules(getIranPresetMode()) ?: MmkvManager.decodeRoutingRulesets()
+        val exceptions = DirectExceptions.rules(getDirectExceptions())
+        if (exceptions.isEmpty()) return base
+        return exceptions + base.orEmpty()
+    }
 
     /**
      * Initialize routing rulesets.

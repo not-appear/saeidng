@@ -885,6 +885,17 @@
         <item>Iran direct</item>
         <item>Everything via tunnel</item>
     </string-array>
+    <string name="title_pref_direct_exceptions">Direct exceptions</string>
+    <string name="summary_pref_direct_exceptions_empty">Sites or IPs that always go direct, without the VPN; applied first in every Iran preset mode.</string>
+    <string name="summary_pref_direct_exceptions_count">%1$d entries; always direct, in every Iran preset mode.</string>
+    <string name="direct_exceptions_hint">Each entry is a domain (example.com), an IP (1.2.3.4), or an IP range (1.2.3.0/24). A domain and all its subdomains go direct.</string>
+    <string name="direct_exceptions_add_hint">New domain or IP</string>
+    <string name="direct_exceptions_add">Add</string>
+    <string name="direct_exceptions_edit">Edit</string>
+    <string name="direct_exceptions_delete">Delete</string>
+    <string name="direct_exceptions_empty">No entries yet.</string>
+    <string name="direct_exceptions_invalid">Not a valid domain or IP.</string>
+    <string name="direct_exceptions_duplicate">Already in the list.</string>
     <string name="title_pref_auto_fallback">Auto-fallback</string>
     <string name="summary_pref_auto_fallback">While connected, check the connection periodically and switch to the next best server after repeated failures.</string>
     <string name="toast_iran_preset_own">My own routing: your routing rules apply</string>
