@@ -181,4 +181,60 @@ class SaeidNgLogicTest {
         assertEquals(IranPreset.MODE_OWN, cycled)
         assertNull(IranPreset.rules(cycled))
     }
+
+    @Test
+    fun directExceptions_normalizeDomains() {
+        assertEquals("example.com", DirectExceptions.normalize("example.com"))
+        assertEquals("example.com", DirectExceptions.normalize("  EXAMPLE.com. "))
+        assertEquals("sub.example.com", DirectExceptions.normalize("domain:sub.example.com"))
+        assertEquals("example.com", DirectExceptions.normalize("https://example.com/some/path?x=1"))
+        assertEquals("example.com", DirectExceptions.normalize("*.example.com"))
+        assertEquals("example.com", DirectExceptions.normalize("example.com:8443"))
+        assertEquals("full:example.com", DirectExceptions.normalize("full:Example.COM"))
+        assertEquals("keyword:bank", DirectExceptions.normalize("keyword:Bank"))
+        assertEquals("geosite:category-ir", DirectExceptions.normalize("geosite:category-ir"))
+    }
+
+    @Test
+    fun directExceptions_normalizeIps() {
+        assertEquals("1.2.3.4", DirectExceptions.normalize("1.2.3.4"))
+        assertEquals("1.2.3.0/24", DirectExceptions.normalize("1.2.3.0/24"))
+        assertEquals("192.168.1.9", DirectExceptions.normalize("۱۹۲.۱۶۸.۱.۹"))
+        assertEquals("2001:db8::1", DirectExceptions.normalize("[2001:DB8::1]"))
+        assertEquals("2001:db8::/32", DirectExceptions.normalize("2001:db8::/32"))
+        assertEquals("geoip:ir", DirectExceptions.normalize("geoip:ir"))
+    }
+
+    @Test
+    fun directExceptions_rejectInvalid() {
+        assertNull(DirectExceptions.normalize(""))
+        assertNull(DirectExceptions.normalize("not a domain"))
+        assertNull(DirectExceptions.normalize("999.1.1.1"))
+        assertNull(DirectExceptions.normalize("1.2.3.0/33"))
+        assertNull(DirectExceptions.normalize("2001:db8::/129"))
+        assertNull(DirectExceptions.normalize("example.com/24"))
+        assertNull(DirectExceptions.normalize("-bad-.com"))
+        assertNull(DirectExceptions.normalize("http://"))
+    }
+
+    @Test
+    fun directExceptions_parseSerializeRoundTrip() {
+        val stored = "example.com\n1.2.3.0/24\nEXAMPLE.com\ngarbage entry\n"
+        val entries = DirectExceptions.parse(stored)
+        assertEquals(listOf("example.com", "1.2.3.0/24"), entries)
+        assertEquals(entries, DirectExceptions.parse(DirectExceptions.serialize(entries)))
+        assertEquals(emptyList<String>(), DirectExceptions.parse(null))
+    }
+
+    @Test
+    fun directExceptions_rulesAreDirectAndSplitByKind() {
+        val rules = DirectExceptions.rules(
+            listOf("example.com", "full:exact.example.org", "1.2.3.4", "1.2.3.0/24", "geoip:ir")
+        )
+        assertEquals(2, rules.size)
+        assertTrue(rules.all { it.outboundTag == AppConfig.TAG_DIRECT && it.enabled })
+        assertEquals(listOf("domain:example.com", "full:exact.example.org"), rules[0].domain)
+        assertEquals(listOf("1.2.3.4", "1.2.3.0/24", "geoip:ir"), rules[1].ip)
+        assertTrue(DirectExceptions.rules(emptyList()).isEmpty())
+    }
 }

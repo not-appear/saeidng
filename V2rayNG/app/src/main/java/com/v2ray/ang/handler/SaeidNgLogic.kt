@@ -132,6 +132,194 @@ object SmartSelect {
 }
 
 /**
+ * SaeidNG: the user's editable «استثناهای مستقیم» (direct exceptions): domains
+ * and IPs that always bypass the tunnel. Unlike the Iran preset modes, which
+ * replace the user's routing rulesets while active, these entries are injected
+ * as the very first rules in every mode (own / iran / global), so an exception
+ * the user added can never be silently overridden by a preset or by their own
+ * rules. Stored one entry per line in settings storage, which the backup
+ * already covers (it archives all MMKV stores).
+ */
+object DirectExceptions {
+
+    /**
+     * Normalize one user-typed entry, or null when it is not a usable domain,
+     * IP, or CIDR. Accepts a plain domain (`example.com`, also pasted as a URL
+     * or with a `*.` prefix), the Xray prefixes `domain:` / `full:` /
+     * `keyword:` / `geosite:` / `geoip:`, an IPv4/IPv6 address, and CIDR
+     * (`1.2.3.0/24`, `2001:db8::/32`). Persian/Arabic digits are folded to
+     * Latin, as an IP typed on a Persian keyboard arrives with them.
+     * The stored form keeps the prefix only when the user wrote one that
+     * changes matching (`full:`, `keyword:`, `geosite:`, `geoip:`); a plain
+     * domain and `domain:` both store as the bare host.
+     */
+    fun normalize(raw: String): String? {
+        var entry = raw.trim()
+            .map { ch ->
+                when (ch) {
+                    in '۰'..'۹' -> '0' + (ch - '۰')
+                    in '٠'..'٩' -> '0' + (ch - '٠')
+                    '\u200C' -> ' '
+                    else -> ch
+                }
+            }
+            .joinToString("")
+            .trim()
+        if (entry.isEmpty() || entry.any { it.isWhitespace() }) return null
+
+        val lower = entry.lowercase()
+        for (prefix in listOf("full:", "keyword:", "geosite:", "geoip:")) {
+            if (lower.startsWith(prefix)) {
+                val rest = entry.substring(prefix.length)
+                val valid = when (prefix) {
+                    "geoip:" -> rest.matches(Regex("[A-Za-z0-9_-]+"))
+                    "geosite:" -> rest.matches(Regex("[A-Za-z0-9_@!-]+"))
+                    "keyword:" -> rest.isNotEmpty()
+                    else -> isDomain(rest.lowercase())
+                }
+                return if (valid) prefix + rest.lowercase() else null
+            }
+        }
+        if (lower.startsWith("domain:")) entry = entry.substring("domain:".length)
+
+        // A pasted URL reduces to its host; a CIDR keeps its /prefix, which is
+        // told apart from a URL path by an IP host and a numeric suffix.
+        entry = entry.substringAfter("://")
+        entry = entry.substringBefore('?').substringBefore('#')
+        if ('/' in entry) {
+            val hostPart = entry.substringBefore('/').removeSurrounding("[", "]")
+            val suffix = entry.substringAfter('/')
+            if (!((isIpv4(hostPart) || isIpv6(hostPart)) && suffix.isNotEmpty() && suffix.all { it.isDigit() })) {
+                entry = entry.substringBefore('/')
+            }
+        }
+        if (entry.startsWith("*.")) entry = entry.removePrefix("*.")
+        entry = entry.removeSuffix(".")
+        // host:port, but never an IPv6 literal (several colons) or [v6]:port.
+        if (entry.startsWith("[")) {
+            val close = entry.indexOf(']')
+            if (close < 0) return null
+            val rest = entry.substring(close + 1)
+            entry = entry.substring(1, close) + when {
+                rest.isEmpty() -> ""
+                rest.startsWith("/") && rest.drop(1).all { it.isDigit() } -> rest
+                rest.startsWith(":") && rest.drop(1).all { it.isDigit() } -> ""
+                else -> return null
+            }
+        } else if (entry.count { it == ':' } == 1 && '/' !in entry) {
+            val port = entry.substringAfter(':')
+            if (port.isEmpty() || !port.all { it.isDigit() }) return null
+            entry = entry.substringBefore(':')
+        }
+        if (entry.isEmpty()) return null
+
+        val host = entry.substringBefore('/')
+        val cidr = if ('/' in entry) entry.substringAfter('/') else null
+        if (cidr != null && (cidr.isEmpty() || !cidr.all { it.isDigit() })) return null
+
+        return when {
+            isIpv4(host) -> {
+                val prefix = cidr?.toIntOrNull()
+                if (cidr != null && (prefix == null || prefix !in 0..32)) null
+                else host + if (cidr != null) "/$prefix" else ""
+            }
+
+            isIpv6(host) -> {
+                val prefix = cidr?.toIntOrNull()
+                if (cidr != null && (prefix == null || prefix !in 0..128)) null
+                else host.lowercase() + if (cidr != null) "/$prefix" else ""
+            }
+
+            cidr != null -> null
+            isDomain(host.lowercase()) -> host.lowercase()
+            else -> null
+        }
+    }
+
+    /** Whether a normalized entry belongs in a rule's `ip` list rather than `domain`. */
+    fun isIpEntry(entry: String): Boolean =
+        entry.startsWith("geoip:") || isIpv4(entry.substringBefore('/')) || isIpv6(entry.substringBefore('/'))
+
+    /** The stored newline-separated value as normalized, de-duplicated entries. */
+    fun parse(stored: String?): List<String> =
+        stored.orEmpty().lines().mapNotNull { normalize(it) }.distinct()
+
+    /** Entries as the stored newline-separated value. */
+    fun serialize(entries: List<String>): String = entries.joinToString("\n")
+
+    /**
+     * The direct rules for [entries]: one domain rule and one IP rule, either
+     * omitted when empty. Plain domains become `domain:` matchers so the host
+     * and all its subdomains bypass; prefixed entries pass through as written.
+     */
+    fun rules(entries: List<String>): List<RulesetItem> {
+        val normalized = entries.mapNotNull { normalize(it) }.distinct()
+        val domains = normalized.filterNot { isIpEntry(it) }
+            .map { if (':' in it) it else "domain:$it" }
+        val ips = normalized.filter { isIpEntry(it) }
+        return buildList {
+            if (domains.isNotEmpty()) add(
+                RulesetItem(
+                    id = "saeidng-direct-exceptions-domain",
+                    remarks = "Direct exceptions (domains)",
+                    domain = domains,
+                    outboundTag = AppConfig.TAG_DIRECT,
+                    enabled = true,
+                    locked = true
+                )
+            )
+            if (ips.isNotEmpty()) add(
+                RulesetItem(
+                    id = "saeidng-direct-exceptions-ip",
+                    remarks = "Direct exceptions (IPs)",
+                    ip = ips,
+                    outboundTag = AppConfig.TAG_DIRECT,
+                    enabled = true,
+                    locked = true
+                )
+            )
+        }
+    }
+
+    private fun isIpv4(host: String): Boolean {
+        val parts = host.split('.')
+        return parts.size == 4 && parts.all {
+            it.isNotEmpty() && it.length <= 3 && it.all { c -> c.isDigit() } &&
+                (it == "0" || !it.startsWith("0")) && it.toInt() in 0..255
+        }
+    }
+
+    private fun isIpv6(host: String): Boolean {
+        if (':' !in host) return false
+        val halves = host.split("::")
+        if (halves.size > 2) return false
+        fun groups(part: String): List<String> =
+            if (part.isEmpty()) emptyList() else part.split(':')
+        val all = halves.flatMap { groups(it) }
+        // A trailing embedded IPv4 counts as two groups.
+        val embeddedV4 = all.lastOrNull()?.contains('.') == true
+        if (embeddedV4 && !isIpv4(all.last())) return false
+        val hexGroups = if (embeddedV4) all.dropLast(1) else all
+        if (!hexGroups.all { it.length in 1..4 && it.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }) {
+            return false
+        }
+        val count = hexGroups.size + if (embeddedV4) 2 else 0
+        return if (halves.size == 2) count < 8 else count == 8
+    }
+
+    private fun isDomain(host: String): Boolean {
+        if (host.length !in 1..253 || host.startsWith('.') || host.endsWith('.')) return false
+        // A bare number or dotted quad that failed IPv4 is not a domain either;
+        // it would never match a sniffed host.
+        if (host.all { it.isDigit() || it == '.' }) return false
+        return host.split('.').all { label ->
+            label.length in 1..63 && !label.startsWith('-') && !label.endsWith('-') &&
+                label.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+        }
+    }
+}
+
+/**
  * SaeidNG: the Iran preset, ported from SaeidN, as a three-state routing
  * selector. While [MODE_IRAN] or [MODE_GLOBAL] is stored, config generation
  * uses these generated rules instead of the user's routing rulesets, which
