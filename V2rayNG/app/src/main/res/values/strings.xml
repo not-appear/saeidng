@@ -890,9 +890,11 @@
         <item>Iran direct</item>
         <item>Everything via tunnel</item>
     </string-array>
-    <string name="title_pref_direct_exceptions">Direct exceptions</string>
+    <string name="title_pref_direct_exceptions">Own List</string>
     <string name="summary_pref_direct_exceptions_empty">Sites or IPs that always go direct, without the VPN; applied first in every Iran preset mode.</string>
     <string name="summary_pref_direct_exceptions_count">%1$d entries; always direct, in every Iran preset mode.</string>
+    <string name="summary_pref_direct_exceptions_off">%1$d entries; off, not applied.</string>
+    <string name="title_pref_direct_exceptions_edit">Edit Own List</string>
     <string name="direct_exceptions_hint">Each entry is a domain (example.com or *.example.com), an IP (1.2.3.4), a wildcard (192.168.14.*), or an IP range (192.168.14.0/24 or 192.168.14.1-192.168.14.254). A domain and all its subdomains go direct.</string>
     <string name="direct_exceptions_add_hint">New domain or IP</string>
     <string name="direct_exceptions_add">Add</string>
