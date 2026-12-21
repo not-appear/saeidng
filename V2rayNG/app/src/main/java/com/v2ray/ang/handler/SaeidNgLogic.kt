@@ -147,7 +147,12 @@ object DirectExceptions {
      * IP, or CIDR. Accepts a plain domain (`example.com`, also pasted as a URL
      * or with a `*.` prefix), the Xray prefixes `domain:` / `full:` /
      * `keyword:` / `geosite:` / `geoip:`, an IPv4/IPv6 address, and CIDR
-     * (`1.2.3.0/24`, `2001:db8::/32`). Persian/Arabic digits are folded to
+     * (`1.2.3.0/24`, `2001:db8::/32`), an IPv4 wildcard (`192.168.14.*`,
+     * stored as the equivalent CIDR `192.168.14.0/24`; `192.168.*.*` is
+     * `/16`), an IP range (`192.168.14.1-192.168.14.254`, also shorthand
+     * `192.168.14.1-254`; stored as written and expanded to CIDRs in
+     * [rules]), and a domain wildcard (`*.example.com`, `sub.*.example.com`).
+     * Persian/Arabic digits are folded to
      * Latin, as an IP typed on a Persian keyboard arrives with them.
      * The stored form keeps the prefix only when the user wrote one that
      * changes matching (`full:`, `keyword:`, `geosite:`, `geoip:`); a plain
@@ -168,16 +173,16 @@ object DirectExceptions {
         if (entry.isEmpty() || entry.any { it.isWhitespace() }) return null
 
         val lower = entry.lowercase()
-        for (prefix in listOf("full:", "keyword:", "geosite:", "geoip:")) {
+        for (prefix in listOf("full:", "keyword:", "geosite:", "geoip:", "regexp:")) {
             if (lower.startsWith(prefix)) {
                 val rest = entry.substring(prefix.length)
                 val valid = when (prefix) {
                     "geoip:" -> rest.matches(Regex("[A-Za-z0-9_-]+"))
                     "geosite:" -> rest.matches(Regex("[A-Za-z0-9_@!-]+"))
-                    "keyword:" -> rest.isNotEmpty()
+                    "keyword:", "regexp:" -> rest.isNotEmpty()
                     else -> isDomain(rest.lowercase())
                 }
-                return if (valid) prefix + rest.lowercase() else null
+                return if (valid) prefix + if (prefix == "regexp:") rest else rest.lowercase() else null
             }
         }
         if (lower.startsWith("domain:")) entry = entry.substring("domain:".length)
@@ -198,7 +203,7 @@ object DirectExceptions {
                 entry = entry.substringBefore('/')
             }
         }
-        if (entry.startsWith("*.")) entry = entry.removePrefix("*.")
+        while (entry.startsWith("*.")) entry = entry.removePrefix("*.")
         entry = entry.removeSuffix(".")
         // host:port, but never an IPv6 literal (several colons) or [v6]:port.
         if (entry.startsWith("[")) {
@@ -236,6 +241,9 @@ object DirectExceptions {
             }
 
             cidr != null -> null
+            wildcardIpv4(host) != null -> wildcardIpv4(host)
+            ipRange(host) != null -> ipRange(host)
+            domainWildcard(host.lowercase()) != null -> domainWildcard(host.lowercase())
             isDomain(host.lowercase()) -> host.lowercase()
             else -> null
         }
@@ -243,7 +251,8 @@ object DirectExceptions {
 
     /** Whether a normalized entry belongs in a rule's `ip` list rather than `domain`. */
     fun isIpEntry(entry: String): Boolean =
-        entry.startsWith("geoip:") || isIpv4(entry.substringBefore('/')) || isIpv6(entry.substringBefore('/'))
+        entry.startsWith("geoip:") || isIpv4(entry.substringBefore('/')) ||
+            isIpv6(entry.substringBefore('/')) || ipRange(entry) != null
 
     /** The stored newline-separated value as normalized, de-duplicated entries. */
     fun parse(stored: String?): List<String> =
@@ -261,7 +270,7 @@ object DirectExceptions {
         val normalized = entries.mapNotNull { normalize(it) }.distinct()
         val domains = normalized.filterNot { isIpEntry(it) }
             .map { if (':' in it) it else "domain:$it" }
-        val ips = normalized.filter { isIpEntry(it) }
+        val ips = normalized.filter { isIpEntry(it) }.flatMap { expandRange(it) }.distinct()
         return buildList {
             if (domains.isNotEmpty()) add(
                 RulesetItem(
@@ -284,6 +293,143 @@ object DirectExceptions {
                 )
             )
         }
+    }
+
+    /**
+     * An IPv4 wildcard with trailing `*` octets (`192.168.14.*`,
+     * `192.168.*.*`) as the equivalent CIDR, or null. A `*` before a numeric
+     * octet is not a contiguous block, so it is rejected.
+     */
+    private fun wildcardIpv4(host: String): String? {
+        if ('*' !in host) return null
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val firstStar = parts.indexOf("*")
+        if (firstStar < 0 || parts.drop(firstStar).any { it != "*" }) return null
+        val fixed = parts.take(firstStar)
+        if (!fixed.all {
+                it.isNotEmpty() && it.length <= 3 && it.all { c -> c.isDigit() } &&
+                    (it == "0" || !it.startsWith("0")) && it.toInt() in 0..255
+            }
+        ) return null
+        val base = (fixed + List(4 - firstStar) { "0" }).joinToString(".")
+        return "$base/${firstStar * 8}"
+    }
+
+    /**
+     * An IP range (`192.168.14.1-192.168.14.254`, shorthand
+     * `192.168.14.1-254`, or IPv6 `2001:db8::1-2001:db8::ff`) in canonical
+     * full form, or null. Start must not exceed end.
+     */
+    private fun ipRange(entry: String): String? {
+        if ('-' !in entry || '/' in entry) return null
+        val sides = entry.split('-')
+        if (sides.size != 2) return null
+        val (start, endRaw) = sides
+        val end = when {
+            isIpv4(start) && isIpv4(endRaw) -> endRaw
+            isIpv4(start) && endRaw.isNotEmpty() && endRaw.length <= 3 &&
+                endRaw.all { it.isDigit() } && endRaw.toInt() in 0..255 ->
+                start.substringBeforeLast('.') + "." + endRaw.toInt()
+            isIpv6(start) && isIpv6(endRaw) -> endRaw.lowercase()
+            else -> return null
+        }
+        val startNorm = if (isIpv6(start)) start.lowercase() else start
+        return if (ipToBigInteger(startNorm) <= ipToBigInteger(end)) "$startNorm-$end" else null
+    }
+
+    /** A range entry expanded to the smallest covering list of CIDRs. */
+    private fun expandRange(entry: String): List<String> {
+        val range = ipRange(entry) ?: return listOf(entry)
+        val (start, end) = range.split('-')
+        val bits = if (isIpv6(start)) 128 else 32
+        var current = ipToBigInteger(start)
+        val last = ipToBigInteger(end)
+        val result = mutableListOf<String>()
+        while (current <= last) {
+            // Largest aligned block at current that still fits before last.
+            var size = current.lowestSetBit.takeIf { current.signum() != 0 } ?: bits
+            while (size > 0 && current + (java.math.BigInteger.ONE.shiftLeft(size)) - java.math.BigInteger.ONE > last) {
+                size--
+            }
+            result += bigIntegerToIp(current, bits) + "/" + (bits - size)
+            current += java.math.BigInteger.ONE.shiftLeft(size)
+        }
+        return result
+    }
+
+    private fun ipToBigInteger(ip: String): java.math.BigInteger {
+        if (isIpv4(ip)) {
+            return ip.split('.').fold(java.math.BigInteger.ZERO) { acc, part ->
+                acc.shiftLeft(8) + java.math.BigInteger.valueOf(part.toLong())
+            }
+        }
+        val halves = ip.split("::")
+        fun groups(part: String): List<String> =
+            if (part.isEmpty()) emptyList() else part.split(':')
+        val head = groups(halves[0])
+        val tail = if (halves.size == 2) groups(halves[1]) else emptyList()
+        val embedded = (head + tail).lastOrNull()?.contains('.') == true
+        val hex = (head + tail).let { if (embedded) it.dropLast(1) else it }
+        val missing = 8 - hex.size - if (embedded) 2 else 0
+        val all = if (halves.size == 2) {
+            head.let { if (embedded && tail.isEmpty()) it.dropLast(1) else it } +
+                List(missing) { "0" } +
+                tail.let { if (embedded && tail.isNotEmpty()) it.dropLast(1) else it }
+        } else hex
+        var value = all.fold(java.math.BigInteger.ZERO) { acc, group ->
+            acc.shiftLeft(16) + java.math.BigInteger(group, 16)
+        }
+        if (embedded) {
+            val v4 = (head + tail).last()
+            value = value.shiftLeft(32) + ipToBigInteger(v4)
+        }
+        return value
+    }
+
+    private fun bigIntegerToIp(value: java.math.BigInteger, bits: Int): String {
+        if (bits == 32) {
+            return (3 downTo 0).joinToString(".") {
+                value.shiftRight(it * 8).and(java.math.BigInteger.valueOf(255)).toString()
+            }
+        }
+        val groups = (7 downTo 0).map {
+            value.shiftRight(it * 16).and(java.math.BigInteger.valueOf(65535)).toString(16)
+        }
+        // Compress the longest run of zero groups, as IPv6 text usually does.
+        var bestStart = -1
+        var bestLen = 0
+        var i = 0
+        while (i < groups.size) {
+            if (groups[i] == "0") {
+                var j = i
+                while (j < groups.size && groups[j] == "0") j++
+                if (j - i > bestLen) { bestStart = i; bestLen = j - i }
+                i = j
+            } else i++
+        }
+        if (bestLen < 2) return groups.joinToString(":")
+        val left = groups.take(bestStart).joinToString(":")
+        val right = groups.drop(bestStart + bestLen).joinToString(":")
+        return "$left::$right"
+    }
+
+    /**
+     * A domain with a `*` label (`sub.*.example.com`) as an Xray `regexp:`
+     * matcher, or null. A leading `*.` never reaches here: it is stripped
+     * earlier and stored as the bare domain, which already covers every
+     * subdomain (and the apex).
+     */
+    private fun domainWildcard(host: String): String? {
+        if ('*' !in host) return null
+        val labels = host.split('.')
+        if (labels.size < 2 || labels.last() == "*" || labels.none { it != "*" }) return null
+        if (!labels.all {
+                it == "*" || (it.length in 1..63 && !it.startsWith('-') && !it.endsWith('-') &&
+                    it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' })
+            }) return null
+        val pattern = labels.joinToString("\\.") { if (it == "*") "[^.]+" else it }
+        return "regexp:^$pattern$"
     }
 
     private fun isIpv4(host: String): Boolean {
