@@ -132,7 +132,7 @@ object SmartSelect {
 }
 
 /**
- * SaeidNG: the user's editable «استثناهای مستقیم» (direct exceptions): domains
+ * SaeidNG: the user's editable Own List (direct exceptions): domains
  * and IPs that always bypass the tunnel. Unlike the Iran preset modes, which
  * replace the user's routing rulesets while active, these entries are injected
  * as the very first rules in every mode (own / iran / global), so an exception
@@ -277,7 +277,8 @@ object DirectExceptions {
      * omitted when empty. Plain domains become `domain:` matchers so the host
      * and all its subdomains bypass; prefixed entries pass through as written.
      */
-    fun rules(entries: List<String>): List<RulesetItem> {
+    fun rules(entries: List<String>, enabled: Boolean = true): List<RulesetItem> {
+        if (!enabled) return emptyList()
         val normalized = entries.mapNotNull { normalize(it) }.distinct()
         val domains = normalized.filterNot { isIpEntry(it) }
             .map { if (':' in it) it else "domain:$it" }

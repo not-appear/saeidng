@@ -287,4 +287,13 @@ class SaeidNgLogicTest {
         assertEquals(listOf("1.2.3.4", "1.2.3.0/24", "geoip:ir"), rules[1].ip)
         assertTrue(DirectExceptions.rules(emptyList()).isEmpty())
     }
+
+    @Test
+    fun directExceptions_disabledListInjectsNothing() {
+        val entries = listOf("example.com", "192.168.14.*")
+        assertTrue(DirectExceptions.rules(entries, enabled = false).isEmpty())
+        assertEquals(2, DirectExceptions.rules(entries, enabled = true).size)
+        // The entries themselves survive being switched off.
+        assertEquals(entries, DirectExceptions.parse(DirectExceptions.serialize(entries)))
+    }
 }
