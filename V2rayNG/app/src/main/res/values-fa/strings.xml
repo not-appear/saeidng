@@ -882,9 +882,11 @@
         <item>ایران مستقیم</item>
         <item>همه از تونل</item>
     </string-array>
-    <string name="title_pref_direct_exceptions">استثناهای مستقیم</string>
+    <string name="title_pref_direct_exceptions">Own List</string>
     <string name="summary_pref_direct_exceptions_empty">سایت یا آی‌پی‌ای که همیشه مستقیم و بدون وی‌پی‌ان رد شود؛ در همه حالت‌های پریست ایران اول از همه اعمال می‌شود.</string>
     <string name="summary_pref_direct_exceptions_count">%1$d مورد؛ همیشه مستقیم و بدون وی‌پی‌ان، در همه حالت‌های پریست ایران.</string>
+    <string name="summary_pref_direct_exceptions_off">%1$d مورد؛ خاموش است و اعمال نمی‌شود.</string>
+    <string name="title_pref_direct_exceptions_edit">ویرایش Own List</string>
     <string name="direct_exceptions_hint">هر مورد یک دامنه (example.com یا *.example.com) یا آی‌پی (1.2.3.4) یا وایلدکارت (192.168.14.*) یا بازه آی‌پی (192.168.14.0/24 یا 192.168.14.1-192.168.14.254) باشد. دامنه و همه زیردامنه‌هایش مستقیم رد می‌شوند.</string>
     <string name="direct_exceptions_add_hint">دامنه یا آی‌پی جدید</string>
     <string name="direct_exceptions_add">افزودن</string>

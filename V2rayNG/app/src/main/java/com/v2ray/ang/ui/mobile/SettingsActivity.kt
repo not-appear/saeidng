@@ -168,8 +168,9 @@ fun SettingsScreen(
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
     // SaeidNG: Iran preset three-state mode and smart-select auto-fallback, see SaeidNgLogic.
     var iranPresetMode by remember { mutableStateOf(SettingsManager.getIranPresetMode()) }
-    // SaeidNG: the editable direct exceptions list, see DirectExceptions.
+    // SaeidNG: the editable Own List (direct exceptions) and its on/off switch.
     var directExceptions by remember { mutableStateOf(SettingsManager.getDirectExceptions()) }
+    var directExceptionsEnabled by remember { mutableStateOf(SettingsManager.getDirectExceptionsEnabled()) }
     var showDirectExceptions by remember { mutableStateOf(false) }
     var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
 
@@ -662,13 +663,25 @@ fun SettingsScreen(
                         SettingsManager.setIranPresetMode(it)
                     }
                 )
-                SettingsMenuItem(
+                SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_direct_exceptions),
-                    subtitle = if (directExceptions.isEmpty()) {
-                        stringResource(R.string.summary_pref_direct_exceptions_empty)
-                    } else {
-                        stringResource(R.string.summary_pref_direct_exceptions_count, directExceptions.size)
+                    summary = when {
+                        directExceptions.isEmpty() ->
+                            stringResource(R.string.summary_pref_direct_exceptions_empty)
+                        directExceptionsEnabled ->
+                            stringResource(R.string.summary_pref_direct_exceptions_count, directExceptions.size)
+                        else ->
+                            stringResource(R.string.summary_pref_direct_exceptions_off, directExceptions.size)
                     },
+                    checked = directExceptionsEnabled,
+                    onCheckedChange = {
+                        directExceptionsEnabled = it
+                        SettingsManager.setDirectExceptionsEnabled(it)
+                        SettingsChangeManager.makeRestartService()
+                    }
+                )
+                SettingsMenuItem(
+                    title = stringResource(R.string.title_pref_direct_exceptions_edit),
                     onClick = { showDirectExceptions = true }
                 )
                 SettingsSwitchItem(

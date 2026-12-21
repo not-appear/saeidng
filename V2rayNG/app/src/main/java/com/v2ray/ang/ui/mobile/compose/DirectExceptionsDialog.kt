@@ -30,7 +30,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.handler.DirectExceptions
 
 /**
- * SaeidNG: editor for the direct exceptions («استثناهای مستقیم»), see
+ * SaeidNG: editor for the Own List (direct exceptions), see
  * [DirectExceptions]. Add, edit, and delete take effect at once through
  * [onEntriesChange]; the caller persists and asks the service to restart.
  */
