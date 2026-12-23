@@ -289,6 +289,22 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun subscriptionAutoUpdate_masterSwitchGatesBackgroundOnly() {
+        // Master off: nothing schedules and no background (forced) start runs,
+        // whatever the per-subscription flag says.
+        assertFalse(SubscriptionAutoUpdate.maySchedule(masterEnabled = false, subscriptionAutoUpdate = true))
+        assertFalse(SubscriptionAutoUpdate.maySchedule(masterEnabled = false, subscriptionAutoUpdate = false))
+        assertFalse(SubscriptionAutoUpdate.mayRun(masterEnabled = false, forcedUpdate = true))
+        // Manual starts are never forced and always run.
+        assertTrue(SubscriptionAutoUpdate.mayRun(masterEnabled = false, forcedUpdate = false))
+        assertTrue(SubscriptionAutoUpdate.mayRun(masterEnabled = true, forcedUpdate = false))
+        // Master on: the per-subscription flag decides again.
+        assertTrue(SubscriptionAutoUpdate.maySchedule(masterEnabled = true, subscriptionAutoUpdate = true))
+        assertFalse(SubscriptionAutoUpdate.maySchedule(masterEnabled = true, subscriptionAutoUpdate = false))
+        assertTrue(SubscriptionAutoUpdate.mayRun(masterEnabled = true, forcedUpdate = true))
+    }
+
+    @Test
     fun directExceptions_disabledListInjectsNothing() {
         val entries = listOf("example.com", "192.168.14.*")
         assertTrue(DirectExceptions.rules(entries, enabled = false).isEmpty())

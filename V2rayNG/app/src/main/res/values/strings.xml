@@ -907,6 +907,7 @@
     <string name="direct_exceptions_duplicate">Already in the list.</string>
     <string name="title_pref_auto_fallback">Auto-fallback</string>
     <string name="summary_pref_auto_fallback">While connected, check the connection periodically and switch to the next best server after repeated failures.</string>
+    <string name="summary_pref_auto_update_subscriptions_master">Master switch for all subscriptions: when off, nothing updates itself in the background and no delay test runs after it. Each subscription keeps its own automatic-update setting for when this is on. Manual updates always work.</string>
     <string name="toast_iran_preset_own">My own routing: your routing rules apply</string>
     <string name="toast_iran_preset_on">Iran direct: Iranian traffic direct, the rest via the tunnel</string>
     <string name="toast_iran_preset_off">Everything via tunnel except LAN</string>
