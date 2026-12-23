@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -53,6 +55,7 @@ import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.ThemeStyle
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class SettingsActivity : BaseComponentActivity() {
@@ -88,6 +91,7 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val settingsScope = rememberCoroutineScope()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     // SaeidNG: the iOS theme style renders the settings as iOS grouped cards, see
     // IosSettingsGroupCard; the SaeidNG theme keeps the plain layout.
@@ -179,6 +183,9 @@ fun SettingsScreen(
     var directExceptionsEnabled by remember { mutableStateOf(SettingsManager.getDirectExceptionsEnabled()) }
     var showDirectExceptions by remember { mutableStateOf(false) }
     var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
+    // SaeidNG: master switch for background subscription auto-update, off by
+    // default; per-subscription flags are kept. See SubscriptionAutoUpdate.
+    var autoUpdateSubscriptions by rememberMmkvBool(AppConfig.PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER, false)
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
@@ -737,6 +744,17 @@ fun SettingsScreen(
                     summary = stringResource(R.string.summary_pref_auto_fallback),
                     checked = autoFallback,
                     onCheckedChange = { autoFallback = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_update_subscription),
+                    summary = stringResource(R.string.summary_pref_auto_update_subscriptions_master),
+                    checked = autoUpdateSubscriptions,
+                    onCheckedChange = {
+                        autoUpdateSubscriptions = it
+                        // SaeidNG: apply at once — off cancels every scheduled
+                        // background update, on reschedules per subscription.
+                        settingsScope.launch(Dispatchers.IO) { SubscriptionUpdater.sync() }
+                    }
                 )
                 }
             }

@@ -340,7 +340,7 @@
 
     <string name="title_pref_promotion">تبلیغات</string>
 
-    <string name="title_pref_auto_update_subscription">به‌ روزرسانی خودکار اشتراک ها</string>
+    <string name="title_pref_auto_update_subscription">به‌روزرسانی خودکار اشتراک‌ها</string>
     <string name="summary_pref_auto_update_subscription">اشتراک های خود را به طور خودکار با فاصله زمانی در پس زمینه به روز کنید. بسته به دستگاه، این ویژگی ممکن است همیشه کار نکند.</string>
     <string name="title_pref_auto_update_interval">فاصلهٔ به‌روزرسانی خودکار (دقیقه؛ حداقل 15)</string>
 
@@ -890,6 +890,7 @@
     <string name="direct_exceptions_duplicate">این مورد قبلاً در لیست هست.</string>
     <string name="title_pref_auto_fallback">جابه‌جایی خودکار هنگام خرابی</string>
     <string name="summary_pref_auto_fallback">هنگام اتصال، وضعیت اتصال مرتب بررسی می‌شود و پس از چند خرابی پیاپی به بهترین سرور بعدی می‌رود.</string>
+    <string name="summary_pref_auto_update_subscriptions_master">کلید اصلی همهٔ اشتراک‌ها: وقتی خاموش است، هیچ اشتراکی در پس‌زمینه خودش به‌روز نمی‌شود و تست تأخیری هم بعدش اجرا نمی‌شود. تنظیم به‌روزرسانی خودکار هر اشتراک برای وقتی که این کلید روشن شود سر جایش می‌ماند. به‌روزرسانی دستی همیشه کار می‌کند.</string>
     <string name="toast_iran_preset_own">روتینگ خودم: قوانین مسیریابی خودتان اعمال می‌شود</string>
     <string name="toast_iran_preset_on">ایران مستقیم: ترافیک ایران مستقیم، بقیه از تونل</string>
     <string name="toast_iran_preset_off">همه از تونل به‌جز شبکه محلی</string>

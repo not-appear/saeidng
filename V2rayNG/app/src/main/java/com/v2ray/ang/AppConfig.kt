@@ -124,6 +124,13 @@ object AppConfig {
     const val PREF_DIRECT_EXCEPTIONS_ENABLED = "pref_direct_exceptions_enabled"
     /** Smart auto-select: switch away from a failing server while connected. Default off. */
     const val PREF_AUTO_FALLBACK_ENABLED = "pref_auto_fallback_enabled"
+    /**
+     * Master switch for background subscription auto-update; unset means off, so no
+     * subscription refreshes itself (or auto-tests) in the background until turned on.
+     * Per-subscription autoUpdate flags are kept and apply again once this is on.
+     * Manual updates are unaffected. See SubscriptionAutoUpdate.
+     */
+    const val PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER = "pref_auto_update_subscriptions_master"
     /** Last smart-select winner per network, key suffix is the network key hash. */
     const val PREF_SMART_WINNER_PREFIX = "pref_smart_winner_"
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */
