@@ -18,6 +18,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomOutboundFmt
+import com.v2ray.ang.handler.LegacyOutboundFlattener
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
@@ -147,6 +148,10 @@ object CoreConfigManager {
         val result = ConfigResult(true, configContext.guid, raw)
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+
+        // SaeidNG: the current core refuses legacy nested vnext/servers outbound
+        // settings (Hiddify Custom configs); hand it the flat form instead.
+        LegacyOutboundFlattener.flattenConfig(json)
 
         val dependency = AetherDependency.ofCustom(json)
         aetherFailure(context, configContext.guid, dependency)?.let { return it }
