@@ -1,5 +1,6 @@
 package com.v2ray.ang.handler
 
+import com.google.gson.JsonObject
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.RulesetItem
@@ -585,4 +586,67 @@ object SubscriptionAutoUpdate {
      */
     fun mayRun(masterEnabled: Boolean, forcedUpdate: Boolean): Boolean =
         !forcedUpdate || masterEnabled
+}
+
+/**
+ * SaeidNG: flatten legacy nested outbound settings for the current Xray core.
+ *
+ * Xray-core removed the legacy nested outbound format (XTLS #7505, error in
+ * #7599): VLESS/VMess `settings.vnext[]` and Trojan/Shadowsocks/SOCKS/HTTP
+ * `settings.servers[]` now make the core refuse to start, which broke every
+ * Hiddify-panel Custom config in 2.4.6.9 (only flat-format Hysteria2 still
+ * connected). The stored profile is left as written; the configuration handed
+ * to the core gets address/port and the first user merged flat into settings.
+ * A field already flat in settings wins. VLESS also gets the explicit
+ * `encryption: "none"` the new core requires when none is set.
+ */
+object LegacyOutboundFlattener {
+
+    private val nestedKeyByProtocol = mapOf(
+        "vless" to "vnext",
+        "vmess" to "vnext",
+        "trojan" to "servers",
+        "shadowsocks" to "servers",
+        "socks" to "servers",
+        "http" to "servers",
+    )
+
+    /** Flatten every outbound of a whole configuration, in place. */
+    fun flattenConfig(config: JsonObject) {
+        val outbounds = config.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray ?: return
+        for (elem in outbounds) {
+            if (elem.isJsonObject) flattenOutbound(elem.asJsonObject)
+        }
+    }
+
+    /** Flatten one outbound's settings, in place. Unknown protocols are untouched. */
+    fun flattenOutbound(outbound: JsonObject) {
+        val protocol = outbound.get("protocol")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString?.lowercase()
+            ?: return
+        val settings = outbound.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject ?: return
+        val nestedKey = nestedKeyByProtocol[protocol]
+        if (nestedKey != null) {
+            val nested = settings.get(nestedKey)?.takeIf { it.isJsonArray }?.asJsonArray
+            val first = nested?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+            if (first != null) {
+                for ((key, value) in first.entrySet()) {
+                    if (key != "users" && !settings.has(key)) settings.add(key, value.deepCopy())
+                }
+                val user = first.get("users")?.takeIf { it.isJsonArray }?.asJsonArray
+                    ?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+                if (user != null) {
+                    for ((key, value) in user.entrySet()) {
+                        if (!settings.has(key)) settings.add(key, value.deepCopy())
+                    }
+                }
+            }
+            if (nested != null) settings.remove(nestedKey)
+        }
+        if (protocol == "vless") {
+            val encryption = settings.get("encryption")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            if (encryption.isNullOrEmpty()) settings.addProperty("encryption", "none")
+        }
+    }
 }
