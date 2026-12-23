@@ -18,6 +18,8 @@ import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SubscriptionAutoUpdate
+import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.util.LogUtil
@@ -160,6 +162,18 @@ class SubscriptionUpdateService : Service() {
     }
 
     private fun handleUpdateStart(message: SubscriptionUpdateMessage) {
+        // SaeidNG: only the background worker marks a start forced, and the
+        // master switch (off by default) refuses it here too, so no background
+        // update and no auto-test after it can run. A manual start from the UI
+        // is never forced and always runs.
+        if (!SubscriptionAutoUpdate.mayRun(SubscriptionUpdater.isMasterEnabled(), message.forcedUpdate)) {
+            LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: master switch off, refusing background update")
+            if (runningTasks.get() == 0 && testPhases.isIdle()) {
+                NotificationHelper.stopForeground(this)
+                stopSelf()
+            }
+            return
+        }
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService starting update task for ${message.subIds.size} subscriptions")
 
         runningTasks.incrementAndGet()

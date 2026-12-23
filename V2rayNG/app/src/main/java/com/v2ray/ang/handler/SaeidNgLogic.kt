@@ -565,3 +565,24 @@ object IranPreset {
         rule("Proxy rest", AppConfig.TAG_PROXY, port = "0-65535")
     )
 }
+
+/**
+ * SaeidNG: the master switch for background subscription auto-update. Off by
+ * default: with very many subscriptions the background refresh (and the delay
+ * test after it) runs for hours and eats data, so nothing updates itself
+ * until the user turns the switch on. Per-subscription flags stay untouched
+ * and apply again once it is on; manual updates always run.
+ */
+object SubscriptionAutoUpdate {
+
+    /** Whether a background auto-update task may be scheduled for one subscription. */
+    fun maySchedule(masterEnabled: Boolean, subscriptionAutoUpdate: Boolean): Boolean =
+        masterEnabled && subscriptionAutoUpdate
+
+    /**
+     * Whether an update start may run. Only the background worker marks its
+     * start forced; a manual start from the UI is never forced and always runs.
+     */
+    fun mayRun(masterEnabled: Boolean, forcedUpdate: Boolean): Boolean =
+        !forcedUpdate || masterEnabled
+}

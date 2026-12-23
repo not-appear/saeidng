@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 776
-        // SaeidNG: P82 base with pinned 99a179ae core (upstream is 2.4.6).
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6.8"
+        versionCode = 777
+        // SaeidNG: P82 base; 2.4.6.9 test prerelease carries core a1798deb (P85 core) for the ping test, pin policy unchanged (upstream is 2.4.6).
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6.9"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

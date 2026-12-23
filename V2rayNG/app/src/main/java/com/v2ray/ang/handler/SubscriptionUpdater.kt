@@ -24,6 +24,21 @@ object SubscriptionUpdater {
     // -------------------------------------------------------------------------
 
     /**
+     * SaeidNG: the master switch for background auto-update, off unless the user
+     * turned it on in Settings; see SubscriptionAutoUpdate. Manual updates do
+     * not pass through here and are unaffected.
+     */
+    fun isMasterEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER, false)
+
+    /** SaeidNG: cancel every scheduled background auto-update task at once. */
+    fun cancelAll(context: Context = AngApplication.application) {
+        RemoteWorkManager.getInstance(context)
+            .cancelAllWorkByTag(AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME)
+        LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: cancelled all auto-update tasks")
+    }
+
+    /**
      * Sync all subscription tasks with current settings.
      *
      * Startup/boot callers should use the default mode so existing periodic work is kept.
@@ -35,6 +50,14 @@ object SubscriptionUpdater {
         context: Context = AngApplication.application,
         forceReschedule: Boolean = false
     ) {
+        // SaeidNG: master switch off (the default) cancels whatever an older
+        // version scheduled and schedules nothing, on startup and boot alike.
+        val masterEnabled = isMasterEnabled()
+        if (!masterEnabled) {
+            cancelAll(context)
+            return
+        }
+
         val existingWorkPolicy =
             if (forceReschedule) {
                 ExistingPeriodicWorkPolicy.REPLACE
@@ -43,7 +66,10 @@ object SubscriptionUpdater {
             }
 
         MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.autoUpdate && it.subscription.url.isNotEmpty() }
+            .filter {
+                SubscriptionAutoUpdate.maySchedule(masterEnabled, it.subscription.autoUpdate) &&
+                    it.subscription.url.isNotEmpty()
+            }
             .forEach { sub ->
                 scheduleOne(
                     context = context,
@@ -106,7 +132,10 @@ object SubscriptionUpdater {
     ) {
         val subItem = MmkvManager.decodeSubscription(subId) ?: return
         val rw = RemoteWorkManager.getInstance(context)
-        if (!subItem.autoUpdate) {
+        // SaeidNG: the master switch gates every schedule, also the timer reset
+        // after a manual update or a subscription edit; the manual update
+        // itself has already run by then and is unaffected.
+        if (!SubscriptionAutoUpdate.maySchedule(isMasterEnabled(), subItem.autoUpdate)) {
             cancelOne(context, subId)
             LogUtil.d(AppConfig.TAG, "SubscriptionUpdater: cancelled task for ${subItem.remarks}")
             return
@@ -177,6 +206,15 @@ object SubscriptionUpdater {
 
             if (subId.isNullOrEmpty()) {
                 LogUtil.w(AppConfig.TAG, "SubscriptionUpdater: missing subId in worker input")
+                return Result.success()
+            }
+
+            // SaeidNG: a task scheduled before the master switch went off (or
+            // before this version) must not update or auto-test; drop it so it
+            // does not fire again.
+            if (!SubscriptionAutoUpdate.mayRun(isMasterEnabled(), forcedUpdate = true)) {
+                LogUtil.i(AppConfig.TAG, "SubscriptionUpdater: master switch off, dropping task for $subId")
+                cancelOne(applicationContext, subId)
                 return Result.success()
             }
 
