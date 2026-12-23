@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 778
-        // SaeidNG: P82 base; 2.4.6.10 test prerelease keeps core a1798deb (P85 core) + legacy outbound flattening (upstream is 2.4.6).
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.6.10"
+        versionCode = 779
+        // SaeidNG: rebased onto PattNG 2.4.7-P85 (core a1798deb); legacy outbound flattening kept for Hiddify Custom configs.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.1"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
