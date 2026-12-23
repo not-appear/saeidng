@@ -1,5 +1,7 @@
 package com.v2ray.ang.handler
 
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
@@ -314,5 +316,56 @@ class SaeidNgLogicTest {
             listOf("example.com", "192.168.14.0/24"),
             DirectExceptions.parse(DirectExceptions.serialize(entries))
         )
+    }
+
+    private fun flattenedSettings(config: String, index: Int = 0): JsonObject {
+        val json = JsonParser.parseString(config).asJsonObject
+        LegacyOutboundFlattener.flattenConfig(json)
+        return json.getAsJsonArray("outbounds")[index].asJsonObject.getAsJsonObject("settings")
+    }
+
+    @Test
+    fun legacyOutbound_vlessVnextFlattensAndAddsEncryptionNone() {
+        val settings = flattenedSettings(
+            """{"outbounds":[{"protocol":"vless","tag":"proxy","settings":{"vnext":[{"address":"example.test","port":443,"users":[{"id":"11111111-2222-3333-4444-555555555555","flow":"xtls-rprx-vision"}]}]}}]}"""
+        )
+        assertEquals("example.test", settings.get("address").asString)
+        assertEquals(443, settings.get("port").asInt)
+        assertEquals("11111111-2222-3333-4444-555555555555", settings.get("id").asString)
+        assertEquals("xtls-rprx-vision", settings.get("flow").asString)
+        assertEquals("none", settings.get("encryption").asString)
+        assertFalse(settings.has("vnext"))
+    }
+
+    @Test
+    fun legacyOutbound_shadowsocksAndTrojanServersFlatten() {
+        val ss = flattenedSettings(
+            """{"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[{"address":"s.test","port":8388,"method":"aes-256-gcm","password":"pw"}]}}]}"""
+        )
+        assertEquals("s.test", ss.get("address").asString)
+        assertEquals("aes-256-gcm", ss.get("method").asString)
+        assertFalse(ss.has("servers"))
+        val trojan = flattenedSettings(
+            """{"outbounds":[{"protocol":"trojan","settings":{"servers":[{"address":"t.test","port":443,"password":"secret"}]}}]}"""
+        )
+        assertEquals("secret", trojan.get("password").asString)
+        assertFalse(trojan.has("servers"))
+    }
+
+    @Test
+    fun legacyOutbound_flatFieldWinsAndFlatConfigUnchanged() {
+        val settings = flattenedSettings(
+            """{"outbounds":[{"protocol":"vless","settings":{"address":"flat.test","encryption":"mlkem768x25519plus.native.0rtt.abc","vnext":[{"address":"nested.test","port":8443,"users":[{"id":"uuid","level":8}]}]}}]}"""
+        )
+        assertEquals("flat.test", settings.get("address").asString)
+        assertEquals(8443, settings.get("port").asInt)
+        assertEquals(8, settings.get("level").asInt)
+        assertEquals("mlkem768x25519plus.native.0rtt.abc", settings.get("encryption").asString)
+        // Hysteria2 is already flat and must pass through untouched.
+        val hy2 = flattenedSettings(
+            """{"outbounds":[{"protocol":"hysteria","settings":{"address":"h.test","port":443}}]}"""
+        )
+        assertEquals("h.test", hy2.get("address").asString)
+        assertEquals(2, hy2.size())
     }
 }
