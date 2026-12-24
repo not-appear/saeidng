@@ -1163,10 +1163,10 @@ object MmkvManager {
         ) return@withProfileIndexLock true
         val stored = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
         val hidden = decodeHiddenSubscriptionCategories()
-        val hiddenRenamed = hidden.map { if (it == old) normalized else it }
+        val hiddenRenamed = hidden.map { if (SubscriptionCategories.same(it, old)) normalized else it }
         val collapsed = decodeCollapsedSubscriptionCategories()
-        val collapsedRenamed = collapsed.map { if (it == old) normalized else it }
-        val rewritten = rewriteSubscriptionCategories({ it == old }, normalized) ?: return@withProfileIndexLock false
+        val collapsedRenamed = collapsed.map { if (SubscriptionCategories.same(it, old)) normalized else it }
+        val rewritten = rewriteSubscriptionCategories({ SubscriptionCategories.same(it, old) }, normalized) ?: return@withProfileIndexLock false
         if (!encodeSubscriptionCategories(stored)) {
             // The list refused the new name: the subscriptions go back to the old one.
             restoreSubscriptionCategories(rewritten, old)
@@ -1195,17 +1195,19 @@ object MmkvManager {
         val categories = decodeSubscriptionCategories()
         val hidden = decodeHiddenSubscriptionCategories()
         val collapsed = decodeCollapsedSubscriptionCategories()
-        val rewritten = rewriteSubscriptionCategories({ it == name }, null) ?: return@withProfileIndexLock false
+        val rewritten = rewriteSubscriptionCategories({ SubscriptionCategories.same(it, name) }, null) ?: return@withProfileIndexLock false
         if (!encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) {
             restoreSubscriptionCategories(rewritten, name)
             return@withProfileIndexLock false
         }
-        val hiddenTaken = name !in hidden || encodeHiddenSubscriptionCategories(hidden - name)
+        val hiddenTaken = !SubscriptionCategories.isHidden(hidden, name) ||
+            encodeHiddenSubscriptionCategories(hidden.filterNot { SubscriptionCategories.same(it, name) })
         val collapsedTaken = hiddenTaken &&
-            (name !in collapsed || encodeCollapsedSubscriptionCategories(collapsed - name))
+            (!SubscriptionCategories.isCollapsed(collapsed, name) ||
+                encodeCollapsedSubscriptionCategories(collapsed.filterNot { SubscriptionCategories.same(it, name) }))
         if (collapsedTaken) return@withProfileIndexLock true
         // A name list refused: the category and its subscriptions go back as they were.
-        if (hiddenTaken && name in hidden && !encodeHiddenSubscriptionCategories(hidden)) {
+        if (hiddenTaken && SubscriptionCategories.isHidden(hidden, name) && !encodeHiddenSubscriptionCategories(hidden)) {
             LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
         }
         if (!encodeSubscriptionCategories(categories)) {

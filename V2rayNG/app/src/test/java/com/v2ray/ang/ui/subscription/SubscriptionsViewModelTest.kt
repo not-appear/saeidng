@@ -460,7 +460,7 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
-    fun aDeleteOrAMoveStoredWhileTheScreenIsOutOfSightIsToldToTheMainScreenOnceTheLastWriteIsDone() {
+    fun aDeleteOrAMoveStoredIsToldToTheMainScreenOnceTheLastWriteIsDone() {
         val viewModel = viewModel()
         viewModel.reload()
         val gate = CompletableDeferred<Unit>()
@@ -469,7 +469,6 @@ class SubscriptionsViewModelTest {
         viewModel.remove("a")
         viewModel.moveById("c", "b")
         viewModel.setEnabled("b", false)
-        viewModel.onScreenHidden()
         assertEquals(0, source.announcements)
         gate.complete(Unit)
 
@@ -480,34 +479,33 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
-    fun aWriteStoredOnceTheScreenIsInSightAgainIsLeftToItsReturn() {
+    fun aGroupChangeStoredWhileTheListIsStillOpenIsToldAtOnce() {
+        // SaeidNG: the main screen is told as soon as the write lands, not
+        // left to the list's return — that return consumes its refresh flag
+        // whenever the list closes, which can be before a queued write lands,
+        // and then nothing would tell it the tabs changed.
         val viewModel = viewModel()
         viewModel.reload()
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
 
         viewModel.remove("a")
-        viewModel.onScreenHidden()
-        viewModel.onScreenShown()
+        assertEquals(0, source.announcements)
         gate.complete(Unit)
 
         assertEquals(listOf("delete a"), source.done)
-        assertEquals(0, source.announcements)
+        assertEquals(1, source.announcements)
     }
 
     @Test
-    fun nothingIsToldForWhatIsStoredWhileTheScreenIsOpenForASwitchOrForARefusal() {
+    fun nothingIsToldForASwitchOrForARefusal() {
         val viewModel = viewModel()
         viewModel.reload()
 
-        // Stored while the screen is open: its return reports it.
-        viewModel.remove("a")
-        viewModel.moveById("c", "b")
+        // A switch changes no group.
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
-        // A switch changes no group.
         viewModel.setEnabled("b", false)
-        viewModel.onScreenHidden()
         gate.complete(Unit)
         assertEquals(0, source.announcements)
 
@@ -518,7 +516,6 @@ class SubscriptionsViewModelTest {
         source.writeGate = held
         source.refuseWrites = true
         refusal.remove("b")
-        refusal.onScreenHidden()
         held.complete(Unit)
         assertEquals(0, source.announcements)
     }
@@ -766,10 +763,10 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
-    fun aCategoryReorderOrAssignmentStoredWhileOutOfSightIsToldToTheMainScreen() {
+    fun aCategoryReorderOrAssignmentStoredIsToldToTheMainScreenWithoutWaitingForTheReturn() {
         // SaeidNG: the category order is the tab order, so a reorder or a
-        // category change that lands after the list closed must still reach
-        // the main screen, or the tabs would keep the old order until restart.
+        // category change must reach the main screen as soon as it is stored,
+        // open list or closed, or the tabs keep the old order until restart.
         source.categories = listOf("Cloudflare Subs", "My Host")
         val viewModel = viewModel()
         viewModel.reload()
@@ -778,7 +775,6 @@ class SubscriptionsViewModelTest {
 
         viewModel.moveCategory("My Host", -1)
         viewModel.setCategory("a", "My Host")
-        viewModel.onScreenHidden()
         assertEquals(0, source.announcements)
         gate.complete(Unit)
 
