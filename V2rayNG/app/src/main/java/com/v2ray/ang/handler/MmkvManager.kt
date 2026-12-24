@@ -956,7 +956,7 @@ object MmkvManager {
     //region Subscription categories (SaeidNG, see SubscriptionCategories)
 
     /**
-     * SaeidNG: the categories the user created, in creation order, as stored in settings storage. The first read
+     * SaeidNG: the categories the user created, in the user's order, as stored in settings storage. The first read
      * seeds the presets once (see [SubscriptionCategories.seed]) and remembers that it did, in the same storage,
      * so backup/restore carries the seeded state and a deleted preset never comes back.
      */
@@ -1038,6 +1038,18 @@ object MmkvManager {
             LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
         }
         taken
+    }
+
+    /**
+     * SaeidNG: stores [categories] as the created categories in that order — a category reorder.
+     * Names are normalized and de-duplicated as [SubscriptionCategories.parse] reads them, so what
+     * is stored is exactly what a later read (or a backup/restore of the whole settings store)
+     * gives back. False, with nothing written, when the storage refused it.
+     */
+    fun trySaveSubscriptionCategoryOrder(categories: List<String>): Boolean = withProfileIndexLock {
+        // Read first, so a first reorder still seeds the presets and marks them seeded.
+        decodeSubscriptionCategories()
+        encodeSubscriptionCategories(SubscriptionCategories.parse(SubscriptionCategories.serialize(categories)))
     }
 
     /** SaeidNG: creates the category [name] names, empty; one already there (ignoring case) is left as it is. */

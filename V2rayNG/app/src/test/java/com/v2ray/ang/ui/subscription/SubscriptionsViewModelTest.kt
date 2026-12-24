@@ -102,6 +102,9 @@ class SubscriptionsViewModelTest {
             if (name !in categories) categories = categories + name
         }
 
+        override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
+            write("categoryOrder ${categories.joinToString(",")}") { this.categories = categories }
+
         override suspend fun renameCategory(old: String, new: String): Boolean = write("renameCategory $old $new") {
             categories = categories.map { if (it == old) new else it }
             stored = stored.map {
@@ -646,5 +649,49 @@ class SubscriptionsViewModelTest {
         // The subscription stays, uncategorized.
         assertEquals(listOf("a", "b", "c"), viewModel.shown())
         assertEquals(null, source.stored.first { it.guid == "a" }.subscription.category)
+    }
+
+    @Test
+    fun categoriesMoveUpAndDownAndTheOrderIsStored() {
+        source.categories = listOf("Cloudflare Subs", "My Host", "Free Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        viewModel.moveCategory("Free Subs", -1)
+        assertEquals(listOf("Cloudflare Subs", "Free Subs", "My Host"), viewModel.categoriesFlow.value)
+        assertEquals(listOf("Cloudflare Subs", "Free Subs", "My Host"), source.categories)
+
+        viewModel.moveCategory("Cloudflare Subs", 1)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", "My Host"), source.categories)
+
+        // At either end nothing is stored again.
+        val writes = source.done.size
+        viewModel.moveCategory("Free Subs", -1)
+        viewModel.moveCategory("My Host", 1)
+        assertEquals(writes, source.done.size)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", "My Host"), viewModel.categoriesFlow.value)
+    }
+
+    @Test
+    fun aSubscriptionMovesWithinItsCategoryOnly() {
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        source.stored = listOf(
+            SubscriptionCache("a", SubscriptionItem(remarks = "Alpha", category = "Cloudflare Subs")),
+            SubscriptionCache("b", SubscriptionItem(remarks = "Beta", category = "My Host")),
+            SubscriptionCache("c", SubscriptionItem(remarks = "Gamma", category = "Cloudflare Subs")),
+        )
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        // Onto another category's subscription: nothing moves, nothing is stored.
+        viewModel.moveById("c", "b")
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+        assertTrue(source.done.isEmpty())
+
+        // Within the category (the shown neighbour, past the other category's row): stored.
+        viewModel.moveById("c", "a")
+        assertEquals(listOf("c", "a", "b"), viewModel.shown())
+        assertEquals(listOf("c", "a", "b"), source.stored.map { it.guid })
+        assertEquals(listOf("move c a"), source.done)
     }
 }

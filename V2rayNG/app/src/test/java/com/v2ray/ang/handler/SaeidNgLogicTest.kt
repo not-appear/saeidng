@@ -445,6 +445,44 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_moveSwapsWithNeighbourAndStopsAtTheEnds() {
+        val categories = listOf("Cloudflare Subs", "My Host", "Free Subs")
+        assertEquals(
+            listOf("My Host", "Cloudflare Subs", "Free Subs"),
+            SubscriptionCategories.move(categories, "My Host", -1)
+        )
+        assertEquals(
+            listOf("Cloudflare Subs", "Free Subs", "My Host"),
+            SubscriptionCategories.move(categories, "My Host", 1)
+        )
+        // Already at that end, or not there: unchanged.
+        assertEquals(categories, SubscriptionCategories.move(categories, "Cloudflare Subs", -1))
+        assertEquals(categories, SubscriptionCategories.move(categories, "Free Subs", 1))
+        assertEquals(categories, SubscriptionCategories.move(categories, "Nope", -1))
+    }
+
+    @Test
+    fun categories_reorderedOrderSurvivesTheStoredRoundtripAndUncategorizedStaysLast() {
+        val subs = listOf(
+            sub("1", "one", category = "My Host"),
+            sub("2", "two"),
+            sub("3", "three", category = "Restored Only"),
+        )
+        // A category found only on a subscription is shown after the created ones; moving it
+        // stores the whole shown order, so it joins the list where it was shown.
+        val shown = SubscriptionCategories.orderedNames(listOf("Cloudflare Subs", "My Host"), subs)
+        assertEquals(listOf("Cloudflare Subs", "My Host", "Restored Only"), shown)
+        val moved = SubscriptionCategories.move(shown, "Restored Only", -1)
+        // The stored form is the JSON array backup/restore carries: order comes back exactly.
+        val restored = SubscriptionCategories.parse(SubscriptionCategories.serialize(moved))
+        assertEquals(listOf("Cloudflare Subs", "Restored Only", "My Host"), restored)
+        assertEquals(
+            listOf("Cloudflare Subs", "Restored Only", "My Host", null),
+            SubscriptionCategories.group(restored, subs).map { it.category }
+        )
+    }
+
+    @Test
     fun categories_backupRoundtripKeepsAssignmentAndList() {
         // The backup stores each subscription as its JSON and the category list as a JSON array;
         // both must come back exactly, and a pre-category backup must still read.
