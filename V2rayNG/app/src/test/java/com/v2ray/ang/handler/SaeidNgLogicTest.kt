@@ -483,6 +483,31 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_hiddenOnesGetNoTopTabAndTheStateRoundtrips() {
+        val subs = listOf(
+            sub("", "All"),
+            sub("1", "one", category = "Suspended CF Subs"),
+            sub("2", "two", category = "My Host"),
+            sub("3", "three"),
+        )
+        var hidden = SubscriptionCategories.withHidden(emptyList(), "Suspended CF Subs", hide = true)
+        // Hiding again, or showing what is shown, changes nothing; uncategorized never hides.
+        assertEquals(hidden, SubscriptionCategories.withHidden(hidden, "Suspended CF Subs", hide = true))
+        assertFalse(SubscriptionCategories.isHidden(hidden, null))
+        assertTrue(SubscriptionCategories.isHidden(hidden, "Suspended CF Subs"))
+        // The "All" pseudo-subscription and uncategorized subscriptions keep their tabs.
+        assertEquals(
+            listOf("", "2", "3"),
+            SubscriptionCategories.visibleSubscriptions(subs, hidden).map { it.guid }
+        )
+        // The stored form is the JSON array backup/restore carries.
+        hidden = SubscriptionCategories.parse(SubscriptionCategories.serialize(hidden))
+        assertEquals(listOf("Suspended CF Subs"), hidden)
+        hidden = SubscriptionCategories.withHidden(hidden, "Suspended CF Subs", hide = false)
+        assertEquals(subs.map { it.guid }, SubscriptionCategories.visibleSubscriptions(subs, hidden).map { it.guid })
+    }
+
+    @Test
     fun categories_backupRoundtripKeepsAssignmentAndList() {
         // The backup stores each subscription as its JSON and the category list as a JSON array;
         // both must come back exactly, and a pre-category backup must still read.

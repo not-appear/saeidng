@@ -666,7 +666,11 @@ object LegacyOutboundFlattener {
  * ones) is kept separately as a JSON array of names in the user's order under
  * [AppConfig.PREF_SUBSCRIPTION_CATEGORIES] in settings storage, which
  * backup/restore carries too. Deleting a category only clears the name off
- * its subscriptions; it never deletes a subscription.
+ * its subscriptions; it never deletes a subscription. A category can also be
+ * hidden ([AppConfig.PREF_HIDDEN_SUBSCRIPTION_CATEGORIES], same JSON-array
+ * form): its subscriptions then get no tab in the main screen's top bar (and
+ * no rows in the "All" tab), while staying fully manageable in the
+ * subscription list and fully usable when selected — hiding is display only.
  */
 object SubscriptionCategories {
 
@@ -775,6 +779,31 @@ object SubscriptionCategories {
         byCategory[null]?.let { if (it.isNotEmpty()) sections += Section(null, it) }
         return sections
     }
+
+    /** Whether [category] is hidden from the top tabs; uncategorized (null) never is. */
+    fun isHidden(hidden: List<String>, category: String?): Boolean =
+        category != null && normalize(category) in hidden
+
+    /** [hidden] with [name] hidden or shown as [hide] says; unchanged when already so. */
+    fun withHidden(hidden: List<String>, name: String, hide: Boolean): List<String> {
+        val normalized = normalize(name) ?: return hidden
+        return when {
+            hide && normalized !in hidden -> hidden + normalized
+            !hide -> hidden - normalized
+            else -> hidden
+        }
+    }
+
+    /**
+     * The subscriptions that get a tab in the main screen's top bar: all but those in a
+     * hidden category. The "All" pseudo-subscription (blank guid, no category) stays.
+     */
+    fun visibleSubscriptions(
+        subscriptions: List<SubscriptionCache>,
+        hidden: List<String>
+    ): List<SubscriptionCache> =
+        if (hidden.isEmpty()) subscriptions
+        else subscriptions.filterNot { isHidden(hidden, it.subscription.category) }
 
     /**
      * Whether [subscription] matches the list search [query]: every word of

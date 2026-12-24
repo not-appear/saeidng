@@ -100,6 +100,12 @@ interface SubscriptionListSource {
     /** SaeidNG: stores [categories] as the created categories in that order. False when refused. */
     suspend fun saveCategoryOrder(categories: List<String>): Boolean
 
+    /** SaeidNG: the categories hidden from the main screen's top tabs. */
+    suspend fun loadHiddenCategories(): List<String>
+
+    /** SaeidNG: hides/shows [name] in the top tabs. False when the storage refused it. */
+    suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean
+
     /** SaeidNG: renames the category [old] to [new], its subscriptions following. False when the storage refused it. */
     suspend fun renameCategory(old: String, new: String): Boolean
 
@@ -191,6 +197,12 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
 
     override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.trySaveSubscriptionCategoryOrder(categories) }
+
+    override suspend fun loadHiddenCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeHiddenSubscriptionCategories() }
+
+    override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategoryHidden(name, hidden) }
 
     override suspend fun renameCategory(old: String, new: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }

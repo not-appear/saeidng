@@ -30,6 +30,9 @@ interface MainDataSource : Closeable {
     fun getStringArray(resId: Int): List<String>
 
     fun getSubscriptions(): List<SubscriptionCache>
+
+    /** SaeidNG: categories hidden from the top tabs; their subscriptions get no tab. */
+    fun getHiddenSubscriptionCategories(): List<String> = emptyList()
     fun getSubscriptionItem(id: String): SubscriptionItem?
 
     fun getServerGuidList(groupId: String): List<String>
