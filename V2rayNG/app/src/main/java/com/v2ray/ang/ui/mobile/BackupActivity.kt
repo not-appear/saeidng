@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -54,6 +55,7 @@ enum class BackupLocation(@StringRes val labelRes: Int) {
 class BackupActivity : HelperBaseComponentActivity() {
 
     private val viewModel: BackupViewModel by viewModels()
+    private var showRestorePasswordDialog by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +73,10 @@ class BackupActivity : HelperBaseComponentActivity() {
 
                         is BackupViewModel.BackupViewModelEvent.RestoreSuccess -> {
                             SettingsManager.initApp(this@BackupActivity)
+                        }
+
+                        is BackupViewModel.BackupViewModelEvent.RequestRestorePassword -> {
+                            showRestorePasswordDialog = true
                         }
 
                         else -> {}
@@ -99,6 +105,17 @@ class BackupActivity : HelperBaseComponentActivity() {
                 }
             },
             onCleanupProfiles = viewModel::cleanupProfileStorage,
+            backupPasswordSetState = viewModel.backupPasswordSet,
+            onSaveBackupPassword = { password -> viewModel.saveBackupPassword(password) },
+            showRestorePasswordDialog = showRestorePasswordDialog,
+            onRestorePasswordSubmit = { password ->
+                showRestorePasswordDialog = false
+                viewModel.restoreWithPassword(cacheDir, password)
+            },
+            onRestorePasswordDismiss = {
+                showRestorePasswordDialog = false
+                viewModel.cancelPendingRestore()
+            },
             onWebDavSave = { config -> viewModel.saveWebDavConfig(config) },
             onBackClick = { finish() }
         )
@@ -150,6 +167,11 @@ fun BackupScreen(
     onShareClick: () -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
     onCleanupProfiles: () -> Unit,
+    backupPasswordSetState: StateFlow<Boolean>,
+    onSaveBackupPassword: (String) -> Unit,
+    showRestorePasswordDialog: Boolean,
+    onRestorePasswordSubmit: (String) -> Unit,
+    onRestorePasswordDismiss: () -> Unit,
     onWebDavSave: (WebDavConfig) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -159,6 +181,8 @@ fun BackupScreen(
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showCleanupDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
+    var showBackupPasswordDialog by remember { mutableStateOf(false) }
+    val backupPasswordSet by backupPasswordSetState.collectAsState()
 
     val webDavSummary = currentWebDavConfig?.baseUrl
 
@@ -202,6 +226,15 @@ fun BackupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_settings_24dp),
+                title = stringResource(R.string.title_backup_password),
+                subtitle = stringResource(
+                    if (backupPasswordSet) R.string.summary_backup_password_set
+                    else R.string.summary_backup_password_not_set
+                ),
+                onClick = { showBackupPasswordDialog = true }
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_settings_24dp),
                 title = stringResource(R.string.title_webdav_config_setting),
                 subtitle = webDavSummary,
                 onClick = { showWebDavDialog = true }
@@ -239,6 +272,21 @@ fun BackupScreen(
             message = stringResource(R.string.message_profile_storage_cleanup),
             onConfirm = onCleanupProfiles,
             onDismiss = { showCleanupDialog = false }
+        )
+    }
+    if (showBackupPasswordDialog) {
+        BackupPasswordDialog(
+            onSave = { password ->
+                showBackupPasswordDialog = false
+                onSaveBackupPassword(password)
+            },
+            onDismiss = { showBackupPasswordDialog = false }
+        )
+    }
+    if (showRestorePasswordDialog) {
+        RestorePasswordDialog(
+            onSubmit = onRestorePasswordSubmit,
+            onDismiss = onRestorePasswordDismiss
         )
     }
     if (showWebDavDialog) {
@@ -307,6 +355,74 @@ private fun WebDavInputDialog(
                 )
             )
         },
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun BackupPasswordDialog(
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var mismatch by remember { mutableStateOf(false) }
+
+    val fields = listOf(
+        InputField(
+            label = stringResource(R.string.title_backup_password),
+            value = password,
+            visualTransformation = PasswordVisualTransformation()
+        ),
+        InputField(
+            label = stringResource(R.string.title_backup_password_confirm),
+            value = confirm,
+            visualTransformation = PasswordVisualTransformation()
+        )
+    )
+
+    InputDialog(
+        title = stringResource(R.string.message_backup_password_warning),
+        fields = fields,
+        onFieldChange = { index, value ->
+            when (index) {
+                0 -> password = value
+                1 -> confirm = value
+            }
+            mismatch = false
+        },
+        confirmText = stringResource(
+            if (mismatch) R.string.toast_backup_password_mismatch
+            else R.string.menu_item_save_config
+        ),
+        dismissText = stringResource(R.string.action_cancel),
+        onConfirm = {
+            if (password == confirm) onSave(password) else mismatch = true
+        },
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun RestorePasswordDialog(
+    onSubmit: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+
+    InputDialog(
+        title = stringResource(R.string.message_restore_password),
+        fields = listOf(
+            InputField(
+                label = stringResource(R.string.title_backup_password),
+                value = password,
+                visualTransformation = PasswordVisualTransformation()
+            )
+        ),
+        onFieldChange = { _, value -> password = value },
+        confirmText = stringResource(R.string.title_configuration_restore),
+        dismissText = stringResource(R.string.action_cancel),
+        onConfirm = { onSubmit(password) },
         onDismiss = onDismiss
     )
 }

@@ -10,6 +10,7 @@ import com.v2ray.ang.dto.entities.WebDavConfig
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.WebDavManager
+import com.v2ray.ang.util.BackupCrypto
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,75 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
     sealed interface BackupViewModelEvent : ViewModelEvent {
         data class ShareFile(val filePath: String) : BackupViewModelEvent
         object RestoreSuccess : BackupViewModelEvent
+        object RequestRestorePassword : BackupViewModelEvent
+    }
+
+    private val _backupPasswordSet = MutableStateFlow(!storedBackupPassword().isNullOrEmpty())
+    val backupPasswordSet: StateFlow<Boolean> = _backupPasswordSet.asStateFlow()
+
+    // Encrypted backup waiting for the user to type its password. The file
+    // stays in cache until restore succeeds, is cancelled, or the password
+    // is rejected and the user dismisses the prompt.
+    private var pendingRestoreFile: File? = null
+
+    private fun storedBackupPassword(): String? =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_BACKUP_PASSWORD)
+
+    /** Empty password turns backup encryption off. */
+    fun saveBackupPassword(password: String) {
+        viewModelScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    MmkvManager.encodeSettings(
+                        AppConfig.PREF_BACKUP_PASSWORD,
+                        password.ifEmpty { null }
+                    )
+                }
+                if (saved) {
+                    _backupPasswordSet.value = password.isNotEmpty()
+                    toastSuccess(R.string.toast_success)
+                } else {
+                    toastError(R.string.toast_failure)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to save backup password", e)
+                toastError(R.string.toast_failure)
+            }
+        }
+    }
+
+    fun restoreWithPassword(cacheDir: File, password: String) {
+        val pending = pendingRestoreFile ?: return
+        if (isLoading.value) return
+        launchLoading {
+            when (val result = performRestore(cacheDir, pending, password.toCharArray())) {
+                is RestoreResult.Success -> {
+                    clearPendingRestore()
+                    toastSuccess(R.string.toast_success)
+                    _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
+                }
+                is RestoreResult.NeedPassword -> {
+                    // Wrong password: nothing was restored; ask again.
+                    toastError(R.string.toast_wrong_backup_password)
+                    _viewModelEvent.send(BackupViewModelEvent.RequestRestorePassword)
+                }
+                is RestoreResult.Error -> {
+                    clearPendingRestore()
+                    toastError(result.message)
+                }
+            }
+        }
+    }
+
+    fun cancelPendingRestore() {
+        clearPendingRestore()
+    }
+
+    private fun clearPendingRestore() {
+        pendingRestoreFile?.delete()
+        pendingRestoreFile = null
     }
 
     fun saveWebDavConfig(config: WebDavConfig) {
@@ -132,12 +202,17 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                         }
                     } ?: throw IOException("Unable to open input stream for Uri: $uri")
 
-                    val error = performRestore(cacheDir, tempFile)
-                    if (error == null) {
-                        toastSuccess(R.string.toast_success)
-                        _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
-                    } else {
-                        toastError(error)
+                    when (val result = performRestore(cacheDir, tempFile)) {
+                        is RestoreResult.Success -> {
+                            toastSuccess(R.string.toast_success)
+                            _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
+                        }
+                        is RestoreResult.NeedPassword -> {
+                            pendingRestoreFile = tempFile
+                            tempFile = null // kept for the password prompt
+                            _viewModelEvent.send(BackupViewModelEvent.RequestRestorePassword)
+                        }
+                        is RestoreResult.Error -> toastError(result.message)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -190,15 +265,20 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                     return@launchFileOperation
                 }
 
-                val restoreError = performRestore(cacheDir, target)
-                if (restoreError == null) {
-                    toastSuccess(R.string.toast_success)
-                    _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
-                } else {
-                    toastError(restoreError)
+                when (val result = performRestore(cacheDir, target)) {
+                    is RestoreResult.Success -> {
+                        toastSuccess(R.string.toast_success)
+                        _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
+                    }
+                    is RestoreResult.NeedPassword -> {
+                        pendingRestoreFile = target
+                        _viewModelEvent.send(BackupViewModelEvent.RequestRestorePassword)
+                        return@launchFileOperation // keep target for the prompt
+                    }
+                    is RestoreResult.Error -> toastError(result.message)
                 }
             } finally {
-                target.delete()
+                if (pendingRestoreFile != target) target.delete()
             }
         }
     }
@@ -226,7 +306,21 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 } else {
                     File.createTempFile(appName, ".zip", cacheDir)
                 }
-                if (ZipUtil.zipFromFolder(snapshot.absolutePath, archive.absolutePath)) return archive
+                if (ZipUtil.zipFromFolder(snapshot.absolutePath, archive.absolutePath)) {
+                    val password = storedBackupPassword()
+                    if (password.isNullOrEmpty()) return archive
+                    // Encrypt before the file leaves the app (local export,
+                    // share, WebDAV upload); the plain zip never persists.
+                    val encrypted = File(cacheDir, archive.name)
+                    val plain = File(cacheDir, "plain_${System.nanoTime()}.zip")
+                    archive.renameTo(plain)
+                    try {
+                        BackupCrypto.encryptFile(plain, encrypted, password.toCharArray())
+                        return encrypted
+                    } finally {
+                        plain.delete()
+                    }
+                }
                 archive.delete()
             }
             toastError(R.string.toast_failure)
@@ -236,25 +330,58 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    /* Returns null on success, or the reason the restore failed, so the UI can
-       show the real cause instead of a generic failure. */
-    private suspend fun performRestore(cacheDir: File, zipFile: File): String? =
-        withContext(Dispatchers.IO) {
+    private sealed interface RestoreResult {
+        object Success : RestoreResult
+        object NeedPassword : RestoreResult
+        data class Error(val message: String) : RestoreResult
+    }
+
+    /* Decrypts first when the backup is encrypted: the typed password when
+       given, otherwise the stored backup password. Wrong or missing password
+       yields NeedPassword and restores nothing. Plain legacy backups restore
+       exactly as before. */
+    private suspend fun performRestore(
+        cacheDir: File,
+        zipFile: File,
+        typedPassword: CharArray? = null
+    ): RestoreResult = withContext(Dispatchers.IO) {
+        var plainFile: File? = null
+        try {
+            val effective = if (BackupCrypto.isEncrypted(zipFile)) {
+                val password = typedPassword
+                    ?: storedBackupPassword()?.takeIf { it.isNotEmpty() }?.toCharArray()
+                    ?: return@withContext RestoreResult.NeedPassword
+                val decrypted = File(cacheDir, "decrypted_${System.nanoTime()}.zip")
+                try {
+                    BackupCrypto.decryptFile(zipFile, decrypted, password)
+                } catch (e: BackupCrypto.WrongPasswordException) {
+                    return@withContext RestoreResult.NeedPassword
+                }
+                plainFile = decrypted
+                decrypted
+            } else {
+                zipFile
+            }
+
             val backupDir = File(cacheDir, "restore_${System.nanoTime()}")
             try {
-                ZipUtil.restoreToFolder(zipFile, backupDir.absolutePath)?.let { return@withContext it }
-
+                ZipUtil.restoreToFolder(effective, backupDir.absolutePath)?.let {
+                    return@withContext RestoreResult.Error(it)
+                }
                 val count = MMKV.restoreAllFromDirectory(backupDir.absolutePath)
                 if (count <= 0) {
-                    return@withContext getString(R.string.toast_failure)
+                    return@withContext RestoreResult.Error(getString(R.string.toast_failure))
                 }
-
                 _webDavConfig.value = MmkvManager.decodeWebDavConfig()
+                _backupPasswordSet.value = !storedBackupPassword().isNullOrEmpty()
                 SettingsChangeManager.makeSetupGroupTab()
                 SettingsChangeManager.makeRestartService()
-                null
+                RestoreResult.Success
             } finally {
                 backupDir.deleteRecursively()
             }
+        } finally {
+            plainFile?.delete()
         }
+    }
 }
