@@ -49,6 +49,10 @@ class SubscriptionsViewModel(
     private val _categoriesFlow = MutableStateFlow<List<String>>(emptyList())
     val categoriesFlow: StateFlow<List<String>> = _categoriesFlow.asStateFlow()
 
+    /** SaeidNG: categories hidden from the main screen's top tabs, read with the subscriptions. */
+    private val _hiddenCategoriesFlow = MutableStateFlow<List<String>>(emptyList())
+    val hiddenCategoriesFlow: StateFlow<List<String>> = _hiddenCategoriesFlow.asStateFlow()
+
     /** PattNG: whether a delete is confirmed first, as the settings have it, read with the subscriptions, see [reload]. */
     private val _confirmRemove = MutableStateFlow(false)
     val confirmRemove: StateFlow<Boolean> = _confirmRemove.asStateFlow()
@@ -99,14 +103,19 @@ class SubscriptionsViewModel(
         reloadJob?.cancel()
         var asked = changes
         return viewModelScope.launch {
-            var read = storage.withLock { Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) }
+            suspend fun readAll() = storage.withLock {
+                Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) to
+                    source.loadHiddenCategories()
+            }
+            var read = readAll()
             // The writes of the changes asked for meanwhile wait for the storage, and have it before the next reading.
             while (changes != asked) {
                 asked = changes
-                read = storage.withLock { Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) }
+                read = readAll()
             }
-            val (loaded, confirm, categories) = read
+            val (loaded, confirm, categories) = read.first
             _categoriesFlow.value = categories
+            _hiddenCategoriesFlow.value = read.second
             _confirmRemove.value = confirm
             subscriptions.clear()
             subscriptions.addAll(loaded)
@@ -189,6 +198,7 @@ class SubscriptionsViewModel(
         val shown = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
         changes++
         _categoriesFlow.value = shown
+        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.map { if (it == old) normalized else it }
         subscriptions.replaceAll {
             if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = normalized)) else it
         }
@@ -203,6 +213,7 @@ class SubscriptionsViewModel(
     fun deleteCategory(name: String) {
         changes++
         _categoriesFlow.value = SubscriptionCategories.remove(_categoriesFlow.value, name)
+        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value - name
         subscriptions.replaceAll {
             if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
         }
@@ -223,6 +234,18 @@ class SubscriptionsViewModel(
         changes++
         _categoriesFlow.value = moved
         store(changesGroups = false) { source.saveCategoryOrder(moved) }
+    }
+
+    /**
+     * SaeidNG: hides the category [name] from the main screen's top tabs, or shows it again,
+     * shown at once and stored so. Its subscriptions stay in this list either way.
+     */
+    fun setCategoryHidden(name: String, hidden: Boolean) {
+        val updated = SubscriptionCategories.withHidden(_hiddenCategoriesFlow.value, name, hidden)
+        if (updated == _hiddenCategoriesFlow.value) return
+        changes++
+        _hiddenCategoriesFlow.value = updated
+        store(changesGroups = true) { source.setCategoryHidden(name, hidden) }
     }
 
     internal fun shareQRCode(url: String) {
