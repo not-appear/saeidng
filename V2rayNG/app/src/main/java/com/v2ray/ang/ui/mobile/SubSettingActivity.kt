@@ -4,6 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +18,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -35,20 +39,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.extension.toastError
+import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
+import com.v2ray.ang.ui.mobile.compose.InputDialog
+import com.v2ray.ang.ui.mobile.compose.InputField
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
@@ -143,6 +154,8 @@ fun SubSettingScreen(
     onShareClipboard: (String) -> Unit
 ) {
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
+    // SaeidNG: the categories the user created; the list is grouped under them, see SubscriptionCategories.
+    val categories by viewModel.categoriesFlow.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -152,10 +165,40 @@ fun SubSettingScreen(
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
 
+    // SaeidNG: search across all categories; collapsed category names (the uncategorized section is "").
+    var query by remember { mutableStateOf("") }
+    var collapsed by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // SaeidNG: the subscription whose category is being chosen; the new-category dialog, with the subscription
+    // to put into it once created (null = just create); the category being renamed or deleted.
+    var categoryTarget by remember { mutableStateOf<SubscriptionCache?>(null) }
+    var newCategoryFor by remember { mutableStateOf<String?>(null) }
+    var showNewCategory by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<String?>(null) }
+    var deleteCategoryTarget by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    val searching = query.isNotBlank()
+    val sections = remember(subscriptions, categories, query) {
+        val shown = if (searching) subscriptions.filter { SubscriptionCategories.matches(it, query) } else subscriptions
+        SubscriptionCategories.group(categories, shown)
+            .filter { !searching || it.subscriptions.isNotEmpty() }
+    }
+    // SaeidNG: the count each header shows is the category's whole count, also while searching.
+    val totals = remember(subscriptions, categories) {
+        SubscriptionCategories.group(categories, subscriptions)
+            .associate { it.category to it.subscriptions.size }
+    }
+
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // PattNG: by the keys of the subscriptions, which the rows are keyed by, not by their positions.
-        viewModel.moveById(from.key as? String ?: return@rememberReorderableLazyListState, to.key as? String ?: return@rememberReorderableLazyListState)
+        // SaeidNG: section headers are not subscriptions; a drag onto one moves nothing.
+        val fromId = from.key as? String ?: return@rememberReorderableLazyListState
+        val toId = to.key as? String ?: return@rememberReorderableLazyListState
+        if (subscriptions.none { it.guid == fromId } || subscriptions.none { it.guid == toId }) {
+            return@rememberReorderableLazyListState
+        }
+        viewModel.moveById(fromId, toId)
     }
 
     Scaffold(
@@ -195,148 +238,89 @@ fun SubSettingScreen(
                                     showUpdateDialog = true
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_new_category)) },
+                                onClick = {
+                                    showMenu = false
+                                    newCategoryFor = null
+                                    showNewCategory = true
+                                }
+                            )
                         }
                     }
                 }
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = lazyListState,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScrollbar(lazyListState),
-            contentPadding = NavigationBarsBottomPadding()
         ) {
-            itemsIndexed(
-                items = subscriptions,
-                key = { _, item -> item.guid }
-            ) { _, subCache ->
-                ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
-                    ReorderableListItem(
-                        scope = this,
-                        isDragging = isDragging
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = subCache.subscription.remarks,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (subCache.subscription.url.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = subCache.subscription.url,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Column(
-                                    horizontalAlignment = Alignment.End,
-                                    modifier = Modifier.padding(start = 8.dp)
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.hint_search_subscriptions)) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(R.drawable.ic_search_24dp),
+                        contentDescription = stringResource(R.string.hint_search_subscriptions)
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            )
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScrollbar(lazyListState),
+                contentPadding = NavigationBarsBottomPadding()
+            ) {
+                sections.forEach { section ->
+                    val sectionKey = section.category ?: ""
+                    val isCollapsed = !searching && sectionKey in collapsed
+                    item(key = "category:$sectionKey") {
+                        CategoryHeader(
+                            name = section.category ?: stringResource(R.string.category_uncategorized),
+                            count = totals[section.category] ?: section.subscriptions.size,
+                            collapsed = isCollapsed,
+                            onToggle = {
+                                collapsed = if (isCollapsed) collapsed - sectionKey else collapsed + sectionKey
+                            },
+                            onRename = section.category?.let { name -> { renameTarget = name } },
+                            onDelete = section.category?.let { name -> { deleteCategoryTarget = name } }
+                        )
+                    }
+                    if (!isCollapsed) {
+                        items(
+                            items = section.subscriptions,
+                            key = { it.guid }
+                        ) { subCache ->
+                            ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
+                                ReorderableListItem(
+                                    scope = this,
+                                    isDragging = isDragging
                                 ) {
-                                    Row {
-                                        if (subCache.subscription.url.isNotEmpty()) {
-                                            IconButton(onClick = { onSubUpdate(subCache.guid) }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_refresh_24dp),
-                                                    contentDescription = stringResource(R.string.title_sub_update)
-                                                )
-                                            }
-                                            IconButton(onClick = {
-                                                shareTarget = Pair(subCache.guid, subCache.subscription.url)
-                                            }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.ic_share_24dp),
-                                                    contentDescription = stringResource(R.string.acc_share_subscription)
-                                                )
-                                            }
-                                        }
-                                        IconButton(onClick = { onEditSub(subCache.guid) }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_edit_24dp),
-                                                contentDescription = stringResource(R.string.acc_edit)
-                                            )
-                                        }
-                                        IconButton(onClick = {
+                                    SubscriptionRow(
+                                        subCache = subCache,
+                                        onSubUpdate = onSubUpdate,
+                                        onEditSub = onEditSub,
+                                        onShare = { shareTarget = Pair(subCache.guid, subCache.subscription.url) },
+                                        onRemove = {
                                             if (confirmRemove) removeTarget = SubscriptionDeleteTarget(subCache.guid, subCache.subscription.remarks)
                                             else onRemoveSub(subCache.guid)
-                                        }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_delete_24dp),
-                                                contentDescription = stringResource(R.string.acc_delete)
-                                            )
-                                        }
-                                    }
-                                    if (subCache.subscription.url.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Switch(
-                                            checked = subCache.subscription.enabled,
-                                            onCheckedChange = { checked -> viewModel.setEnabled(subCache.guid, checked) },
-                                            modifier = Modifier.scale(0.7f),
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                                                checkedTrackColor = MaterialTheme.colorScheme.secondary
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val usageInfo = subCache.subscription.usageInfo
-                                if (usageInfo != null) {
-                                    val totalText = if (usageInfo.total > 0L) {
-                                        usageInfo.total.toTrafficString()
-                                    } else {
-                                        stringResource(R.string.sub_info_unlimited)
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.sub_info_traffic, usageInfo.used.toTrafficString(), totalText),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
+                                        },
+                                        onEnabledChange = { checked -> viewModel.setEnabled(subCache.guid, checked) },
+                                        onCategoryClick = { categoryTarget = subCache }
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                } else {
-                                    Spacer(modifier = Modifier.weight(1f))
                                 }
-                                Text(
-                                    text = Utils.formatTimestamp(subCache.subscription.lastUpdated),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
+                                ItemDivider()
                             }
                         }
                     }
-                    ItemDivider()
                 }
             }
         }
@@ -355,6 +339,100 @@ fun SubSettingScreen(
                 }
             },
             onDismiss = { shareTarget = null }
+        )
+    }
+
+    // SaeidNG: choose the subscription's category: none, a created one, or a new one named on the spot.
+    categoryTarget?.let { target ->
+        val options = listOf<String?>(null) + categories
+        SelectListDialog(
+            options = options + NEW_CATEGORY_OPTION,
+            optionText = { option ->
+                when (option) {
+                    null -> stringResource(R.string.category_none)
+                    NEW_CATEGORY_OPTION -> stringResource(R.string.action_new_category)
+                    else -> option
+                }
+            },
+            title = stringResource(R.string.title_subscription_category),
+            selectedOption = target.subscription.category?.takeIf { it in categories },
+            showRadio = true,
+            onSelected = { option ->
+                categoryTarget = null
+                if (option == NEW_CATEGORY_OPTION) {
+                    newCategoryFor = target.guid
+                    showNewCategory = true
+                } else {
+                    viewModel.setCategory(target.guid, option)
+                }
+            },
+            onDismiss = { categoryTarget = null }
+        )
+    }
+
+    if (showNewCategory) {
+        var name by remember { mutableStateOf("") }
+        InputDialog(
+            title = stringResource(R.string.action_new_category),
+            fields = listOf(InputField(stringResource(R.string.hint_category_name), name)),
+            onFieldChange = { _, value -> name = value },
+            confirmText = stringResource(R.string.action_ok),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                val normalized = SubscriptionCategories.normalize(name)
+                showNewCategory = false
+                if (normalized != null) {
+                    val existing = categories.firstOrNull { it.equals(normalized, ignoreCase = true) }
+                    when {
+                        // Naming an existing category for a subscription just puts it there.
+                        existing != null && newCategoryFor != null ->
+                            viewModel.setCategory(newCategoryFor!!, existing)
+                        existing != null -> context.toastError(R.string.toast_category_exists)
+                        newCategoryFor != null -> viewModel.setCategory(newCategoryFor!!, normalized)
+                        else -> viewModel.createCategory(normalized)
+                    }
+                }
+                newCategoryFor = null
+            },
+            onDismiss = {
+                showNewCategory = false
+                newCategoryFor = null
+            }
+        )
+    }
+
+    renameTarget?.let { old ->
+        var name by remember(old) { mutableStateOf(old) }
+        InputDialog(
+            title = stringResource(R.string.action_rename_category),
+            fields = listOf(InputField(stringResource(R.string.hint_category_name), name)),
+            onFieldChange = { _, value -> name = value },
+            confirmText = stringResource(R.string.action_ok),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                val normalized = SubscriptionCategories.normalize(name)
+                renameTarget = null
+                if (normalized != null && normalized != old) {
+                    if (categories.any { it != old && it.equals(normalized, ignoreCase = true) }) {
+                        context.toastError(R.string.toast_category_exists)
+                    } else {
+                        viewModel.renameCategory(old, normalized)
+                    }
+                }
+            },
+            onDismiss = { renameTarget = null }
+        )
+    }
+
+    deleteCategoryTarget?.let { name ->
+        DeleteConfirmDialog(
+            message = stringResource(R.string.message_delete_category),
+            itemName = name,
+            onConfirm = {
+                deleteCategoryTarget = null
+                viewModel.deleteCategory(name)
+            },
+            onDismiss = { deleteCategoryTarget = null }
         )
     }
 
@@ -385,5 +463,227 @@ fun SubSettingScreen(
             storedSubscriptions = viewModel::storedSubscriptions,
             onDismiss = { showUpdateDialog = false }
         )
+    }
+}
+
+/** SaeidNG: the "New category" row of the category chooser; a control character no typed name keeps (names are trimmed). */
+private const val NEW_CATEGORY_OPTION = "\u0000new-category"
+
+/** SaeidNG: a category section header: name and subscription count, tap to collapse or expand, menu to rename or delete. */
+@Composable
+private fun CategoryHeader(
+    name: String,
+    count: Int,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onRename: (() -> Unit)?,
+    onDelete: (() -> Unit)?
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle() }
+            .padding(start = 14.dp, end = 4.dp, top = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_expand_more_24dp),
+            contentDescription = null,
+            modifier = Modifier.rotate(if (collapsed) -90f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        if (onRename != null && onDelete != null) {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        painterResource(R.drawable.ic_more_vert_24dp),
+                        contentDescription = stringResource(R.string.acc_more)
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_rename_category)) },
+                        onClick = {
+                            showMenu = false
+                            onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_delete_category)) },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionRow(
+    subCache: SubscriptionCache,
+    onSubUpdate: (String?) -> Unit,
+    onEditSub: (String) -> Unit,
+    onShare: () -> Unit,
+    onRemove: () -> Unit,
+    onEnabledChange: (Boolean) -> Unit,
+    onCategoryClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = subCache.subscription.remarks,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subCache.subscription.url.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subCache.subscription.url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // SaeidNG: the subscription's category, tap to change it; "Category" while it has none.
+                Spacer(modifier = Modifier.height(6.dp))
+                val category = subCache.subscription.category
+                Text(
+                    text = category ?: stringResource(R.string.title_subscription_category),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (category != null) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable { onCategoryClick() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.padding(start = 8.dp)
+            ) {
+                Row {
+                    if (subCache.subscription.url.isNotEmpty()) {
+                        IconButton(onClick = { onSubUpdate(subCache.guid) }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_refresh_24dp),
+                                contentDescription = stringResource(R.string.title_sub_update)
+                            )
+                        }
+                        IconButton(onClick = onShare) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_share_24dp),
+                                contentDescription = stringResource(R.string.acc_share_subscription)
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onEditSub(subCache.guid) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_edit_24dp),
+                            contentDescription = stringResource(R.string.acc_edit)
+                        )
+                    }
+                    IconButton(onClick = onRemove) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete_24dp),
+                            contentDescription = stringResource(R.string.acc_delete)
+                        )
+                    }
+                }
+                if (subCache.subscription.url.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Switch(
+                        checked = subCache.subscription.enabled,
+                        onCheckedChange = onEnabledChange,
+                        modifier = Modifier.scale(0.7f),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                            checkedTrackColor = MaterialTheme.colorScheme.secondary
+                        )
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val usageInfo = subCache.subscription.usageInfo
+            if (usageInfo != null) {
+                val totalText = if (usageInfo.total > 0L) {
+                    usageInfo.total.toTrafficString()
+                } else {
+                    stringResource(R.string.sub_info_unlimited)
+                }
+                Text(
+                    text = stringResource(R.string.sub_info_traffic, usageInfo.used.toTrafficString(), totalText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            Text(
+                text = Utils.formatTimestamp(subCache.subscription.lastUpdated),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }
