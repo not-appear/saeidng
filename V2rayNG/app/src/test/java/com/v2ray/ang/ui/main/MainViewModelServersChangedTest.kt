@@ -113,19 +113,21 @@ class MainViewModelServersChangedTest {
         @Volatile
         var storedSubscriptions: List<SubscriptionCache>? = null
 
-        /** SaeidNG: the created categories in order, and the hidden ones, as stored. */
+        /** SaeidNG: the created categories in order, and the hidden ones, as stored. Not named
+         * subscriptionCategories/hiddenSubscriptionCategories: public properties of those
+         * names clash with the interface getters on the JVM. */
         @Volatile
-        var subscriptionCategories: List<String> = emptyList()
+        var storedCategories: List<String> = emptyList()
 
         @Volatile
-        var hiddenSubscriptionCategories: List<String> = emptyList()
+        var storedHiddenCategories: List<String> = emptyList()
 
         override fun getSubscriptions() = storedSubscriptions ?: buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
             add(SubscriptionCache(SUB, SubscriptionItem(remarks = "Sub")))
         }
-        override fun getSubscriptionCategories() = subscriptionCategories
-        override fun getHiddenSubscriptionCategories() = hiddenSubscriptionCategories
+        override fun getSubscriptionCategories() = storedCategories
+        override fun getHiddenSubscriptionCategories() = storedHiddenCategories
         /** Shut by a test, the next reading of the list of every group waits on it after it read the group, see [readingHeld]. */
         @Volatile
         var holdNextAllRowsRead: CountDownLatch? = null
@@ -804,9 +806,9 @@ class MainViewModelServersChangedTest {
             sub("plain"),
             sub("suspended", "Suspended CF Subs"),
         )
-        source.subscriptionCategories =
+        source.storedCategories =
             listOf("Cloudflare Subs", "My Host", "Free Subs", "Suspended CF Subs")
-        source.hiddenSubscriptionCategories = listOf("Suspended CF Subs")
+        source.storedHiddenCategories = listOf("Suspended CF Subs")
         source.persistedSelectedGroupId = "host2"
         source.selectedGuid = "a"
         val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
@@ -823,7 +825,7 @@ class MainViewModelServersChangedTest {
 
         // Reordering the categories reorders the tabs on the next refresh,
         // no restart; the selected tab and config stay where they were.
-        source.subscriptionCategories =
+        source.storedCategories =
             listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
         viewModel.onAction(MainAction.RefreshGroups)
         awaitTabs(favorites, "", "host1", "host2", "cf1", "cf2", "free1", "plain")
