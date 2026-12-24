@@ -97,6 +97,13 @@ sealed interface MainAction {
 
     /** SaeidNG: star or unstar the config [guid] names; see Favorites. */
     data class ToggleFavorite(val guid: String) : MainAction
+
+    /**
+     * SaeidNG: the star beside search: into the Favorites view, or back to
+     * the group that was on screen before it; see
+     * [com.v2ray.ang.vm.MainViewModel.toggleFavoritesView].
+     */
+    data object ToggleFavoritesView : MainAction
     data class RemoveServer(val guid: String) : MainAction
 
     /** PattNG: a drag moved the profile [fromGuid] names to where the one [toGuid] names stands in [groupId]. */
