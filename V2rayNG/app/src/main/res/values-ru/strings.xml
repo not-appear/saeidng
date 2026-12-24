@@ -524,6 +524,15 @@
     <string name="title_webdav_user">Пользователь</string>
     <string name="title_webdav_pass">Пароль</string>
     <string name="title_webdav_remote_path">Удалённый путь (необязательно)</string>
+    <string name="title_backup_password">Backup password</string>
+    <string name="summary_backup_password_set">On — backups are encrypted with your password. If you forget it, the backup cannot be restored.</string>
+    <string name="summary_backup_password_not_set">Off — backups are not encrypted. Set a password to protect the subscription links inside the backup file.</string>
+    <string name="title_backup_password_confirm">Repeat backup password</string>
+    <string name="message_backup_password_warning">Backups will be encrypted with this password before saving or uploading. If you forget the password, the backup cannot be restored. Leave both fields empty and save to turn encryption off.</string>
+    <string name="toast_backup_password_mismatch">Passwords do not match.</string>
+    <string name="title_restore_password">Enter backup password</string>
+    <string name="message_restore_password">This backup is encrypted. Enter its backup password to restore it.</string>
+    <string name="toast_wrong_backup_password">Wrong backup password, or the backup file is corrupted. Nothing was restored.</string>
 
     <string name="share_method_qrcode">QR-код</string>
     <string name="share_method_clipboard">Копировать ссылку профиля</string>
