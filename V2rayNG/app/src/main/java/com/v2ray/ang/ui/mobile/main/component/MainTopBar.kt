@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.FavoritesViewButton
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 
@@ -38,6 +39,10 @@ fun MainTopBar(
     onSearchToggle: (Boolean) -> Unit,
     onMenuClick: () -> Unit,
     onDonateClick: () -> Unit,
+    // SaeidNG: the star beside search, see FavoritesViewButton.
+    isFavoritesActive: Boolean,
+    favoriteCount: Int,
+    onFavoritesClick: () -> Unit,
     onAction: (MainAction) -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit
 ) {
@@ -79,6 +84,13 @@ fun MainTopBar(
                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
                 }
             }
+            // SaeidNG: the star stands beside search (beside the search field
+            // while searching, so Favorites stays one tap away either way).
+            FavoritesViewButton(
+                isActive = isFavoritesActive,
+                favoriteCount = favoriteCount,
+                onClick = onFavoritesClick
+            )
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                 IconButton(onClick = { showImportMenu = true }) {
                     Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add))
