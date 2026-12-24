@@ -1052,6 +1052,44 @@ object MmkvManager {
         encodeSubscriptionCategories(SubscriptionCategories.parse(SubscriptionCategories.serialize(categories)))
     }
 
+    /** SaeidNG: the categories hidden from the main screen's top tabs, as stored in settings storage. */
+    fun decodeHiddenSubscriptionCategories(): List<String> =
+        SubscriptionCategories.parse(decodeSettingsString(AppConfig.PREF_HIDDEN_SUBSCRIPTION_CATEGORIES))
+
+    /** SaeidNG: stores [hidden] as the hidden categories; whether the storage took it, a refusal logged. */
+    private fun encodeHiddenSubscriptionCategories(hidden: List<String>): Boolean =
+        encodeSettings(
+            AppConfig.PREF_HIDDEN_SUBSCRIPTION_CATEGORIES,
+            SubscriptionCategories.serialize(hidden)
+        ).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories")
+        }
+
+    /**
+     * SaeidNG: hides the category [name] from the main screen's top tabs, or shows it again.
+     * Display only: its subscriptions, their profiles, and a selected config among them are
+     * untouched. False, with nothing written, when the storage refused it.
+     */
+    fun trySetSubscriptionCategoryHidden(name: String, hidden: Boolean): Boolean = withProfileIndexLock {
+        val current = decodeHiddenSubscriptionCategories()
+        val updated = SubscriptionCategories.withHidden(current, name, hidden)
+        updated == current || encodeHiddenSubscriptionCategories(updated)
+    }
+
+    /**
+     * SaeidNG: every server guid but those of subscriptions in a hidden category, for the
+     * main screen's "All" tab, so hiding a category hides its configs there too. The full
+     * list ([decodeAllServerList]) is unchanged for the core, diagnostics, and tests.
+     */
+    fun decodeVisibleAllServerList(): MutableList<String> {
+        val hidden = decodeHiddenSubscriptionCategories()
+        if (hidden.isEmpty()) return decodeAllServerList()
+        val hiddenServers = decodeSubscriptions()
+            .filter { SubscriptionCategories.isHidden(hidden, it.subscription.category) }
+            .flatMapTo(HashSet()) { decodeServerList(it.guid) }
+        return decodeAllServerList().filterNotTo(mutableListOf()) { it in hiddenServers }
+    }
+
     /** SaeidNG: creates the category [name] names, empty; one already there (ignoring case) is left as it is. */
     fun tryCreateSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
         val categories = decodeSubscriptionCategories()
@@ -1074,9 +1112,21 @@ object MmkvManager {
             SubscriptionCategories.contains(categories, normalized)
         ) return@withProfileIndexLock true
         val stored = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
+        val hidden = decodeHiddenSubscriptionCategories()
+        val hiddenRenamed = hidden.map { if (it == old) normalized else it }
         val rewritten = rewriteSubscriptionCategories({ it == old }, normalized) ?: return@withProfileIndexLock false
-        if (encodeSubscriptionCategories(stored)) return@withProfileIndexLock true
-        // The list refused the new name: the subscriptions go back to the old one.
+        if (!encodeSubscriptionCategories(stored)) {
+            // The list refused the new name: the subscriptions go back to the old one.
+            restoreSubscriptionCategories(rewritten, old)
+            return@withProfileIndexLock false
+        }
+        if (hiddenRenamed == hidden || encodeHiddenSubscriptionCategories(hiddenRenamed)) {
+            return@withProfileIndexLock true
+        }
+        // The hidden list refused the new name: everything goes back to the old one.
+        if (!encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
         restoreSubscriptionCategories(rewritten, old)
         false
     }
@@ -1087,8 +1137,19 @@ object MmkvManager {
      */
     fun tryDeleteSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
         val categories = decodeSubscriptionCategories()
+        val hidden = decodeHiddenSubscriptionCategories()
         val rewritten = rewriteSubscriptionCategories({ it == name }, null) ?: return@withProfileIndexLock false
-        if (encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) return@withProfileIndexLock true
+        if (!encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) {
+            restoreSubscriptionCategories(rewritten, name)
+            return@withProfileIndexLock false
+        }
+        if (name !in hidden || encodeHiddenSubscriptionCategories(hidden - name)) {
+            return@withProfileIndexLock true
+        }
+        // The hidden list refused: the category and its subscriptions go back as they were.
+        if (!encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
         restoreSubscriptionCategories(rewritten, name)
         false
     }

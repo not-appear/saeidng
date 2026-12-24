@@ -547,6 +547,8 @@
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="category_chip">Category: %1$s \u25BE</string>
+    <string name="acc_show_category_in_top_bar">Show category in top bar</string>
+    <string name="toast_category_hidden">This config\'s category is hidden. Turn it back on in Subscriptions.</string>
 
     <string name="share_method_qrcode">QR-код</string>
     <string name="share_method_clipboard">Копировать ссылку профиля</string>

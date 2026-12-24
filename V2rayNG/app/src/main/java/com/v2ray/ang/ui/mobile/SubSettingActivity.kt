@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -156,6 +158,8 @@ fun SubSettingScreen(
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
     // SaeidNG: the categories the user created; the list is grouped under them, see SubscriptionCategories.
     val categories by viewModel.categoriesFlow.collectAsStateWithLifecycle()
+    // SaeidNG: categories hidden from the main screen's top tabs (switch on each header).
+    val hiddenCategories by viewModel.hiddenCategoriesFlow.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -305,6 +309,10 @@ fun SubSettingScreen(
                                 ?.let { name -> { viewModel.moveCategory(name, -1) } },
                             onMoveDown = section.category?.takeIf { categoryIndex in 0 until namedCategories.lastIndex }
                                 ?.let { name -> { viewModel.moveCategory(name, 1) } },
+                            visibleInTopBar = !SubscriptionCategories.isHidden(hiddenCategories, section.category),
+                            onVisibleChange = section.category?.let { name ->
+                                { visible: Boolean -> viewModel.setCategoryHidden(name, !visible) }
+                            },
                             onRename = section.category?.let { name -> { renameTarget = name } },
                             onDelete = section.category?.let { name -> { deleteCategoryTarget = name } }
                         )
@@ -493,7 +501,7 @@ fun SubSettingScreen(
 /** SaeidNG: the "New category" row of the category chooser; a control character no typed name keeps (names are trimmed). */
 private const val NEW_CATEGORY_OPTION = "\u0000new-category"
 
-/** SaeidNG: a category section header: name and count, tap to collapse/expand, menu to move, rename or delete. */
+/** SaeidNG: a category header: name and count, tap to collapse/expand, switch to show/hide it in the top tabs, menu to move/rename/delete. */
 @Composable
 private fun CategoryHeader(
     name: String,
@@ -502,6 +510,8 @@ private fun CategoryHeader(
     onToggle: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
+    visibleInTopBar: Boolean,
+    onVisibleChange: ((Boolean) -> Unit)?,
     onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
@@ -524,6 +534,12 @@ private fun CategoryHeader(
             text = name,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
+            // SaeidNG: a hidden category's header is dimmed; its subscriptions stay listed here.
+            color = if (visibleInTopBar) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
@@ -535,6 +551,21 @@ private fun CategoryHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (onVisibleChange != null) {
+            // SaeidNG: show/hide this category's subscriptions in the main screen's top tabs.
+            val showLabel = stringResource(R.string.acc_show_category_in_top_bar)
+            Switch(
+                checked = visibleInTopBar,
+                onCheckedChange = onVisibleChange,
+                modifier = Modifier
+                    .scale(0.75f)
+                    .semantics { contentDescription = showLabel },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                    checkedTrackColor = MaterialTheme.colorScheme.secondary
+                )
+            )
+        }
         if (onRename != null && onDelete != null) {
             Box {
                 IconButton(onClick = { showMenu = true }) {
