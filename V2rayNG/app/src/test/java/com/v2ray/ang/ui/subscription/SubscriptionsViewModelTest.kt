@@ -105,8 +105,18 @@ class SubscriptionsViewModelTest {
         override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
             write("categoryOrder ${categories.joinToString(",")}") { this.categories = categories }
 
+        var hiddenCategories: List<String> = emptyList()
+
+        override suspend fun loadHiddenCategories(): List<String> = hiddenCategories
+
+        override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
+            write("categoryHidden $name $hidden") {
+                hiddenCategories = if (hidden) hiddenCategories + name else hiddenCategories - name
+            }
+
         override suspend fun renameCategory(old: String, new: String): Boolean = write("renameCategory $old $new") {
             categories = categories.map { if (it == old) new else it }
+            hiddenCategories = hiddenCategories.map { if (it == old) new else it }
             stored = stored.map {
                 if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = new)) else it
             }
@@ -114,6 +124,7 @@ class SubscriptionsViewModelTest {
 
         override suspend fun deleteCategory(name: String): Boolean = write("deleteCategory $name") {
             categories = categories - name
+            hiddenCategories = hiddenCategories - name
             stored = stored.map {
                 if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
             }
@@ -693,5 +704,34 @@ class SubscriptionsViewModelTest {
         assertEquals(listOf("c", "a", "b"), viewModel.shown())
         assertEquals(listOf("c", "a", "b"), source.stored.map { it.guid })
         assertEquals(listOf("move c a"), source.done)
+    }
+
+    @Test
+    fun aCategoryIsHiddenAndShownAgainAndRenameAndDeleteFollowIt() {
+        source.categories = listOf("Cloudflare Subs", "Suspended CF Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+
+        viewModel.setCategoryHidden("Suspended CF Subs", hidden = true)
+        assertEquals(listOf("Suspended CF Subs"), viewModel.hiddenCategoriesFlow.value)
+        assertEquals(listOf("Suspended CF Subs"), source.hiddenCategories)
+        // Its subscriptions stay in this list.
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+
+        // Renaming a hidden category keeps it hidden under the new name.
+        viewModel.renameCategory("Suspended CF Subs", "Suspended")
+        assertEquals(listOf("Suspended"), viewModel.hiddenCategoriesFlow.value)
+        assertEquals(listOf("Suspended"), source.hiddenCategories)
+
+        viewModel.setCategoryHidden("Suspended", hidden = false)
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+        assertTrue(source.hiddenCategories.isEmpty())
+
+        // Deleting a hidden category forgets the hidden state with it.
+        viewModel.setCategoryHidden("Cloudflare Subs", hidden = true)
+        viewModel.deleteCategory("Cloudflare Subs")
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+        assertTrue(source.hiddenCategories.isEmpty())
     }
 }

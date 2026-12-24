@@ -148,9 +148,13 @@ class MainRepository(
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
         MmkvManager.decodeSubscription(id)
 
+    override fun getHiddenSubscriptionCategories(): List<String> =
+        MmkvManager.decodeHiddenSubscriptionCategories()
+
     override fun getServerGuidList(groupId: String): List<String> =
         if (groupId.isEmpty()) {
-            MmkvManager.decodeAllServerList()
+            // SaeidNG: the "All" tab leaves out hidden categories' configs too.
+            MmkvManager.decodeVisibleAllServerList()
         } else {
             MmkvManager.decodeServerList(groupId)
         }

@@ -34,6 +34,7 @@ import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SmartSelect
+import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
@@ -771,7 +772,13 @@ class MainViewModel(
                     groupFillJobs.values.forEach { it.cancel() }
                     groupFillJobs.clear()
                 }
-                val groups = getSubscriptions().map {
+                // SaeidNG: subscriptions in a hidden category get no top tab; they stay in
+                // the subscription list, and a selected config among them keeps working
+                // (the active-config bar reads its names from storage, see below).
+                val groups = SubscriptionCategories.visibleSubscriptions(
+                    getSubscriptions(),
+                    dataSource.getHiddenSubscriptionCategories()
+                ).map {
                     GroupMapItem(
                         id = it.guid,
                         remarks = it.subscription.remarks,
@@ -797,6 +804,14 @@ class MainViewModel(
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
+                // SaeidNG: the selected config may live in a hidden category, with no tab:
+                // read its group anyway (not shown as a page) so the ping pill has its delay.
+                val selectedGroupId = selectedGuid?.let { decodeServerConfig(it)?.subscriptionId }
+                if (!selectedGroupId.isNullOrEmpty() && groups.none { it.id == selectedGroupId } &&
+                    decodeSubscription(selectedGroupId) != null
+                ) {
+                    updateGroupUi(selectedGroupId, loadGroupFirstPage(selectedGroupId, forceRefresh))
+                }
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -1324,7 +1339,10 @@ class MainViewModel(
     internal fun selectedServerGroupId(): String? {
         val guid = uiState.value.selectedGuid ?: return null
         val profile = decodeServerConfig(guid) ?: return null
+        // SaeidNG: a selected config in a hidden category has no tab, but its group is
+        // still its group for the ping pill and delay recording.
         return locateProfileGroupId(profile.subscriptionId, uiState.value.groups)
+            ?: profile.subscriptionId.takeIf { it.isNotEmpty() && decodeSubscription(it) != null }
     }
 
     // SaeidNG: tests only the selected server's delay through the test service, the
@@ -1648,7 +1666,16 @@ class MainViewModel(
         viewModelScope.launch(ioDispatcher) {
             val selected = getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected) ?: return@launch
-            val groupId = locateProfileGroupId(profile.subscriptionId, uiState.value.groups) ?: return@launch
+            val groupId = locateProfileGroupId(profile.subscriptionId, uiState.value.groups)
+            if (groupId == null) {
+                // SaeidNG: no tab to jump to when its category is hidden; say so instead
+                // of silently doing nothing. The config itself keeps working.
+                val category = decodeSubscription(profile.subscriptionId)?.category
+                if (SubscriptionCategories.isHidden(dataSource.getHiddenSubscriptionCategories(), category)) {
+                    toast(R.string.toast_category_hidden)
+                }
+                return@launch
+            }
             updateGroupUi(groupId, loadGroup(groupId))
             if (_uiState.value.selectedGroupId != groupId) {
                 setSelectedSubscriptionId(groupId)
