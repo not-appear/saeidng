@@ -508,6 +508,22 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_collapsedStateRoundtripsIncludingUncategorized() {
+        var collapsed = SubscriptionCategories.withCollapsed(emptyList(), "Free Subs", collapse = true)
+        collapsed = SubscriptionCategories.withCollapsed(collapsed, null, collapse = true)
+        assertTrue(SubscriptionCategories.isCollapsed(collapsed, "Free Subs"))
+        assertTrue(SubscriptionCategories.isCollapsed(collapsed, null))
+        assertFalse(SubscriptionCategories.isCollapsed(collapsed, "My Host"))
+        // The stored form is the JSON array backup/restore carries; "" (uncategorized) survives.
+        val restored = SubscriptionCategories.parseCollapsed(SubscriptionCategories.serialize(collapsed))
+        assertEquals(listOf("Free Subs", ""), restored)
+        assertEquals(emptyList<String>(), SubscriptionCategories.parseCollapsed(null))
+        assertEquals(emptyList<String>(), SubscriptionCategories.parseCollapsed("not json"))
+        collapsed = SubscriptionCategories.withCollapsed(restored, "Free Subs", collapse = false)
+        assertEquals(listOf(""), collapsed)
+    }
+
+    @Test
     fun categories_backupRoundtripKeepsAssignmentAndList() {
         // The backup stores each subscription as its JSON and the category list as a JSON array;
         // both must come back exactly, and a pre-category backup must still read.

@@ -1073,8 +1073,48 @@ object MmkvManager {
     fun trySetSubscriptionCategoryHidden(name: String, hidden: Boolean): Boolean = withProfileIndexLock {
         val current = decodeHiddenSubscriptionCategories()
         val updated = SubscriptionCategories.withHidden(current, name, hidden)
-        updated == current || encodeHiddenSubscriptionCategories(updated)
+        if (updated != current && !encodeHiddenSubscriptionCategories(updated)) {
+            return@withProfileIndexLock false
+        }
+        // Hiding a category also collapses it in the subscription list, showing it expands
+        // it again; either can still be changed by hand afterwards.
+        val collapsed = decodeCollapsedSubscriptionCategories()
+        val collapsedUpdated = SubscriptionCategories.withCollapsed(collapsed, name, collapse = hidden)
+        if (collapsedUpdated == collapsed || encodeCollapsedSubscriptionCategories(collapsedUpdated)) {
+            return@withProfileIndexLock true
+        }
+        if (updated != current && !encodeHiddenSubscriptionCategories(current)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
+        }
+        false
     }
+
+    /** SaeidNG: the categories collapsed in the subscription list ("" = uncategorized), as stored. */
+    fun decodeCollapsedSubscriptionCategories(): List<String> =
+        SubscriptionCategories.parseCollapsed(
+            decodeSettingsString(AppConfig.PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES)
+        )
+
+    /** SaeidNG: stores [collapsed] as the collapsed categories; whether the storage took it. */
+    private fun encodeCollapsedSubscriptionCategories(collapsed: List<String>): Boolean =
+        encodeSettings(
+            AppConfig.PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES,
+            SubscriptionCategories.serialize(collapsed)
+        ).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the collapsed subscription categories")
+        }
+
+    /**
+     * SaeidNG: collapses the category [name] in the subscription list, or expands it
+     * (null = the uncategorized section). Persisted, so it survives leaving the list and
+     * restarting the app, and rides in backup/restore with the settings store.
+     */
+    fun trySetSubscriptionCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+        withProfileIndexLock {
+            val current = decodeCollapsedSubscriptionCategories()
+            val updated = SubscriptionCategories.withCollapsed(current, name, collapsed)
+            updated == current || encodeCollapsedSubscriptionCategories(updated)
+        }
 
     /**
      * SaeidNG: every server guid but those of subscriptions in a hidden category, for the
@@ -1114,16 +1154,22 @@ object MmkvManager {
         val stored = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
         val hidden = decodeHiddenSubscriptionCategories()
         val hiddenRenamed = hidden.map { if (it == old) normalized else it }
+        val collapsed = decodeCollapsedSubscriptionCategories()
+        val collapsedRenamed = collapsed.map { if (it == old) normalized else it }
         val rewritten = rewriteSubscriptionCategories({ it == old }, normalized) ?: return@withProfileIndexLock false
         if (!encodeSubscriptionCategories(stored)) {
             // The list refused the new name: the subscriptions go back to the old one.
             restoreSubscriptionCategories(rewritten, old)
             return@withProfileIndexLock false
         }
-        if (hiddenRenamed == hidden || encodeHiddenSubscriptionCategories(hiddenRenamed)) {
-            return@withProfileIndexLock true
+        val hiddenTaken = hiddenRenamed == hidden || encodeHiddenSubscriptionCategories(hiddenRenamed)
+        val collapsedTaken = hiddenTaken &&
+            (collapsedRenamed == collapsed || encodeCollapsedSubscriptionCategories(collapsedRenamed))
+        if (collapsedTaken) return@withProfileIndexLock true
+        // A name list refused the new name: everything goes back to the old one.
+        if (hiddenTaken && hiddenRenamed != hidden && !encodeHiddenSubscriptionCategories(hidden)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
         }
-        // The hidden list refused the new name: everything goes back to the old one.
         if (!encodeSubscriptionCategories(categories)) {
             LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
         }
@@ -1138,15 +1184,20 @@ object MmkvManager {
     fun tryDeleteSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
         val categories = decodeSubscriptionCategories()
         val hidden = decodeHiddenSubscriptionCategories()
+        val collapsed = decodeCollapsedSubscriptionCategories()
         val rewritten = rewriteSubscriptionCategories({ it == name }, null) ?: return@withProfileIndexLock false
         if (!encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) {
             restoreSubscriptionCategories(rewritten, name)
             return@withProfileIndexLock false
         }
-        if (name !in hidden || encodeHiddenSubscriptionCategories(hidden - name)) {
-            return@withProfileIndexLock true
+        val hiddenTaken = name !in hidden || encodeHiddenSubscriptionCategories(hidden - name)
+        val collapsedTaken = hiddenTaken &&
+            (name !in collapsed || encodeCollapsedSubscriptionCategories(collapsed - name))
+        if (collapsedTaken) return@withProfileIndexLock true
+        // A name list refused: the category and its subscriptions go back as they were.
+        if (hiddenTaken && name in hidden && !encodeHiddenSubscriptionCategories(hidden)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
         }
-        // The hidden list refused: the category and its subscriptions go back as they were.
         if (!encodeSubscriptionCategories(categories)) {
             LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
         }
