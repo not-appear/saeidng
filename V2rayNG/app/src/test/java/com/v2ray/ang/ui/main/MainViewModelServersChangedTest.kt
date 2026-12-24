@@ -125,13 +125,31 @@ class MainViewModelServersChangedTest {
         var holdNextListRead: CountDownLatch? = null
         val listReadHeld = CompletableDeferred<Unit>()
 
+        // SaeidNG: the starred guids, in starred order, as the storage keeps them.
+        @Volatile
+        var favoriteGuids: List<String> = emptyList()
+        override fun getFavoriteGuids(): List<String> = favoriteGuids
+        override fun setFavorite(guid: String, favorite: Boolean): Boolean {
+            favoriteGuids = if (favorite) {
+                if (guid in favoriteGuids) favoriteGuids else favoriteGuids + guid
+            } else {
+                favoriteGuids - guid
+            }
+            return true
+        }
+        override fun clearFavorites(): Int = favoriteGuids.size.also { favoriteGuids = emptyList() }
+
         override fun getServerGuidList(groupId: String): List<String> {
             holdNextListRead?.let { gate ->
                 holdNextListRead = null
                 listReadHeld.complete(Unit)
                 gate.await(5, TimeUnit.SECONDS)
             }
-            return serverGuids
+            return if (groupId == com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID) {
+                favoriteGuids
+            } else {
+                serverGuids
+            }
         }
         override fun decodeServerConfig(guid: String): ProfileItem? {
             val call = decodeCalls.incrementAndGet()
@@ -652,6 +670,43 @@ class MainViewModelServersChangedTest {
         // Shown anew once the move is stored, filtered: the move kept, b filtered out.
         viewModel.awaitServers("c", "a")
         assertEquals(listOf("c", "a", "b"), source.serverGuids)
+    }
+
+    @Test
+    fun favoritesStandFirstAndStarringShowsTheConfigThereToo() = runBlocking {
+        // SaeidNG: the virtual Favorites group stands at the top with its
+        // count; starring a config adds it there without moving it out of
+        // its own group, and unstarring from Favorites removes it there.
+        val source = FakeSource()
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        assertEquals(
+            com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID,
+            viewModel.uiState.value.groups.first().id
+        )
+        assertEquals(0, viewModel.uiState.value.groups.first().serverCount)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+
+        viewModel.onAction(MainAction.ToggleFavorite("b"))
+        withTimeout(5_000) {
+            viewModel.uiState.first { it.favoriteGuids == listOf("b") }
+        }
+        assertEquals(1, viewModel.uiState.value.groups.first().serverCount)
+        viewModel.awaitServers("b", groupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID)
+        // Still in its own group, now starred there too.
+        assertEquals(listOf("a", "b"), viewModel.shownServers())
+        assertEquals(
+            listOf(false, true),
+            viewModel.serverGroupState(SUB).value.rows.map { it.isFavorite }
+        )
+
+        viewModel.onAction(MainAction.ToggleFavorite("b"))
+        withTimeout(5_000) {
+            viewModel.uiState.first { it.favoriteGuids.isEmpty() }
+        }
+        assertEquals(0, viewModel.uiState.value.groups.first().serverCount)
+        viewModel.awaitServers(groupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID)
+        assertEquals(listOf("a", "b"), viewModel.shownServers())
     }
 
     private fun MainViewModel.shownServers(groupId: String = SUB) = serverGroupState(groupId).value.servers.map(ServersCache::guid)

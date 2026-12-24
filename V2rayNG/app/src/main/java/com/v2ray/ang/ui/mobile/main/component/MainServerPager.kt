@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.dto.LocateTarget
@@ -61,6 +62,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.ui.mobile.compose.FavoriteStarButton
 import com.v2ray.ang.ui.mobile.compose.IosReorderableRow
 import com.v2ray.ang.ui.mobile.compose.IosServerGridCell
 import com.v2ray.ang.ui.mobile.compose.IosServerRow
@@ -87,6 +89,8 @@ internal data class ServerRowUiModel(
     val typeDescription: String,
     val testDelayMillis: Long,
     val subscriptionBadge: String,
+    /** SaeidNG: whether the config is starred into the virtual Favorites group. */
+    val isFavorite: Boolean = false,
 )
 
 internal data class ServerGroupUiState(
@@ -95,7 +99,9 @@ internal data class ServerGroupUiState(
     val isFiltered: Boolean = false,
 ) {
     fun canReorder(groupId: String, searchQuery: String): Boolean =
-        groupId.isNotEmpty() && searchQuery.isEmpty() && !isFiltered
+        // SaeidNG: "All" and Favorites are virtual views; neither reorders by drag.
+        groupId.isNotEmpty() && groupId != AppConfig.FAVORITES_GROUP_ID &&
+            searchQuery.isEmpty() && !isFiltered
 
     fun moveServer(fromGuid: String, toGuid: String): ServerGroupUiState? {
         if (isFiltered) return null
@@ -113,6 +119,7 @@ internal fun buildServerRowUiModel(
     server: ServersCache,
     subscriptionRemarks: String,
     aetherProtocolLabel: (AetherProtocol) -> String = AetherProtocol::name,
+    isFavorite: Boolean = false,
 ): ServerRowUiModel {
     val profile = server.profile
     return ServerRowUiModel(
@@ -124,6 +131,7 @@ internal fun buildServerRowUiModel(
         typeDescription = serverProtocolDescription(profile, aetherProtocolLabel),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
+        isFavorite = isFavorite,
     )
 }
 
@@ -182,7 +190,10 @@ fun GroupPagerPage(
     onRemoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues,
     // SaeidNG: the iOS theme style renders the list as one iOS grouped card, see IosServerRow.
-    isIos: Boolean = false
+    isIos: Boolean = false,
+    // SaeidNG: how many favorites exist at all, for the Favorites empty state
+    // (a search filtering every favorite out is not "no favorites yet").
+    favoriteCount: Int = 0
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -196,6 +207,7 @@ fun GroupPagerPage(
         onShareServer,
         onMoreServer,
         onRemoveServer,
+        mainViewModel,
     ) {
         ServerRowActions(
             select = onSelectServer,
@@ -203,7 +215,26 @@ fun GroupPagerPage(
             share = onShareServer,
             more = onMoreServer,
             remove = onRemoveServer,
+            toggleFavorite = { guid -> mainViewModel.onAction(MainAction.ToggleFavorite(guid)) },
         )
+    }
+
+    // SaeidNG: the Favorites empty state, before anything is starred.
+    if (groupId == AppConfig.FAVORITES_GROUP_ID && favoriteCount == 0 && searchQuery.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(horizontal = 32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.favorites_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
     }
 
     ServerListPage(
@@ -228,6 +259,7 @@ private class ServerRowActions(
     val share: (String, ProfileItem) -> Unit,
     val more: (String, ProfileItem) -> Unit,
     val remove: (String, String) -> Unit,
+    val toggleFavorite: (String) -> Unit,
 )
 
 @Composable
@@ -288,7 +320,9 @@ private fun ServerListPage(
                         subscriptionBadge = row.subscriptionBadge,
                         isSelected = row.guid == selectedGuid,
                         onSelect = { actions.select(row.guid) },
-                        onMore = { actions.more(row.guid, row.profile) }
+                        onMore = { actions.more(row.guid, row.profile) },
+                        isFavorite = row.isFavorite,
+                        onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
                 if (canReorder && reorderableGridState != null) {
@@ -351,7 +385,9 @@ private fun ServerListPage(
                         isSelected = row.guid == selectedGuid,
                         showDivider = index != rows.lastIndex,
                         onSelect = { actions.select(row.guid) },
-                        onMore = { actions.more(row.guid, row.profile) }
+                        onMore = { actions.more(row.guid, row.profile) },
+                        isFavorite = row.isFavorite,
+                        onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
                 if (canReorder && reorderableState != null) {
@@ -591,6 +627,10 @@ private fun ServerListItem(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FavoriteStarButton(
+                    isFavorite = row.isFavorite,
+                    onToggle = { actions.toggleFavorite(row.guid) }
+                )
                 if (doubleColumnDisplay) {
                     IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(36.dp)) {
                         Icon(

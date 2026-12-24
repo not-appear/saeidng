@@ -98,6 +98,7 @@ fun IosMainScreen(
     isRunning: Boolean,
     displayText: String,
     selectedServerDelayMillis: Long,
+    favoriteCount: Int,
     isLoading: Boolean,
     pagerState: PagerState,
     onAction: (MainAction) -> Unit,
@@ -206,6 +207,7 @@ fun IosMainScreen(
                         onShareServer = onShareServer,
                         onMoreServer = onMoreServer,
                         onRemoveServer = onRemoveServer,
+                        favoriteCount = favoriteCount,
                         isIos = true,
                         contentPadding = PaddingValues(
                             start = 0.dp,

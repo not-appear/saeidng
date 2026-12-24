@@ -908,6 +908,10 @@
     <string name="menu_diagnostics">Diagnostics</string>
     <string name="menu_iran_preset_toggle">Iran preset: switch mode</string>
     <string name="action_stop_test">Stop test</string>
+    <string name="favorites_group">Favorites</string>
+    <string name="favorites_empty">No favorites yet. Tap the star on a config to add it here; it stays in its own group too.</string>
+    <string name="acc_add_favorite">Add to Favorites</string>
+    <string name="acc_remove_favorite">Remove from Favorites</string>
     <string name="active_config_label">Active config: %1$s — Subscription: %2$s</string>
     <string name="active_config_label_no_subscription">Active config: %1$s</string>
     <string name="active_config_none">No config selected</string>

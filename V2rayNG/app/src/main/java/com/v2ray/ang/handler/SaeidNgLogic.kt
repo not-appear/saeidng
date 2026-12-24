@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
@@ -8,6 +9,8 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.util.JsonUtil
+import java.security.MessageDigest
 
 /**
  * SaeidNG: deterministic logic for the features ported from SaeidN (Windows):
@@ -847,5 +850,181 @@ object SubscriptionCategories {
         val item = subscription.subscription
         val haystack = "${item.remarks}\n${item.url}\n${item.category.orEmpty()}".lowercase()
         return words.all { it in haystack }
+    }
+}
+
+/**
+ * SaeidNG: favorite (starred) configs, shown in a virtual "Favorites" group
+ * ([AppConfig.FAVORITES_GROUP_ID]) at the top of the main screen's tabs. A
+ * favorite config does not move: it stays in its own subscription group and
+ * only also appears in Favorites.
+ *
+ * Storage: a JSON array under [AppConfig.PREF_FAVORITE_CONFIGS] in settings
+ * storage, one object per favorite in starred order:
+ * `{"guid":…,"subscriptionId":…,"remarks":…,"server":…,"serverPort":…,
+ * "configType":…,"identity":…}`. Settings storage rides in backup/restore
+ * (including the encrypted backup, which encrypts the whole archive), so
+ * favorites survive both. A script/converter carrying favorites between
+ * backups must copy that settings value and rewrite each entry's `guid` and
+ * `subscriptionId` to the target backup's ids when it rebuilds profiles with
+ * new ids; the fingerprint fields let the app re-match an entry whose guid
+ * no longer exists, within the entry's subscription.
+ *
+ * Why a fingerprint and not just the guid: a subscription update replaces
+ * every profile with a new guid, so a guid-only favorite would vanish on the
+ * first update. Each entry therefore also carries the config's remarks,
+ * server, port, protocol type, and [Entry.identity] — a SHA-256 of the
+ * profile's connection identity ([ProfileItem.duplicateIdentity]: every
+ * field but remarks/description/subscription/added time), or of the raw
+ * config for a CUSTOM profile, whose payload lives outside the profile.
+ * The hash means no credential is duplicated into settings storage.
+ * Re-matching after an update, within the same subscription, in order:
+ * same guid; same identity hash; same remarks+server+port+type; then, only
+ * when unique among the subscription's configs, same remarks+server+type
+ * (port changed) and same remarks+type (server changed). An entry that
+ * matches nothing stays stored (the config may return in a later update)
+ * but is not shown or counted; an entry whose subscription is deleted is
+ * removed with it. See MmkvManager's favorite functions for the storage side.
+ */
+object Favorites {
+
+    /** One stored favorite: the config's guid as last resolved, plus its fingerprint. */
+    data class Entry(
+        val guid: String,
+        val subscriptionId: String,
+        val remarks: String,
+        val server: String?,
+        val serverPort: String?,
+        val configType: String,
+        val identity: String,
+    )
+
+    /** The subscription a profile belongs to, as entries store it: blank means the default group. */
+    fun subscriptionIdOf(profile: ProfileItem): String =
+        profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+
+    /**
+     * The identity hash of [profile]: of its raw config [rawConfig] when it
+     * has one (a CUSTOM profile's real payload), else of its connection
+     * identity, so a remarks-only change across an update still matches.
+     */
+    fun identityOf(profile: ProfileItem, rawConfig: String? = null): String {
+        val canonical = rawConfig?.takeIf { it.isNotBlank() }?.let(::canonicalJson)
+            ?: JsonUtil.toJson(profile.duplicateIdentity())
+        return MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /** [json] with object keys sorted at every level, so key order alone never changes a hash. */
+    private fun canonicalJson(json: String): String {
+        val parsed = runCatching { JsonParser.parseString(json) }.getOrNull() ?: return json
+        fun canonical(element: JsonElement): JsonElement = when {
+            element.isJsonObject -> JsonObject().apply {
+                element.asJsonObject.entrySet().sortedBy { it.key }
+                    .forEach { (key, value) -> add(key, canonical(value)) }
+            }
+            element.isJsonArray -> JsonArray().apply {
+                element.asJsonArray.forEach { add(canonical(it)) }
+            }
+            else -> element
+        }
+        return canonical(parsed).toString()
+    }
+
+    /** The entry for the config [guid] names, fingerprinted from [profile] as stored now. */
+    fun entryOf(guid: String, profile: ProfileItem, rawConfig: String? = null): Entry = Entry(
+        guid = guid,
+        subscriptionId = subscriptionIdOf(profile),
+        remarks = profile.remarks,
+        server = profile.server,
+        serverPort = profile.serverPort,
+        configType = profile.configType.name,
+        identity = identityOf(profile, rawConfig),
+    )
+
+    /** The stored form: a JSON array of entry objects, in starred order. */
+    fun serialize(entries: List<Entry>): String = JsonArray().apply {
+        entries.forEach { entry ->
+            add(JsonObject().apply {
+                addProperty("guid", entry.guid)
+                addProperty("subscriptionId", entry.subscriptionId)
+                addProperty("remarks", entry.remarks)
+                entry.server?.let { addProperty("server", it) }
+                entry.serverPort?.let { addProperty("serverPort", it) }
+                addProperty("configType", entry.configType)
+                addProperty("identity", entry.identity)
+            })
+        }
+    }.toString()
+
+    /**
+     * The entries [stored] holds; empty for unset or unreadable stored text.
+     * Entries without a guid or subscription are dropped, and a guid stored
+     * twice keeps its first place, so a hand-written backup cannot show a
+     * config twice in Favorites.
+     */
+    fun parse(stored: String?): List<Entry> {
+        if (stored.isNullOrBlank()) return emptyList()
+        val array = runCatching { JsonParser.parseString(stored) }.getOrNull()
+            ?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        val entries = mutableListOf<Entry>()
+        for (elem in array) {
+            val obj = elem.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            fun text(key: String): String? =
+                obj.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            val guid = text("guid")?.takeIf { it.isNotBlank() } ?: continue
+            if (entries.any { it.guid == guid }) continue
+            val subscriptionId = text("subscriptionId")?.takeIf { it.isNotBlank() } ?: continue
+            entries += Entry(
+                guid = guid,
+                subscriptionId = subscriptionId,
+                remarks = text("remarks").orEmpty(),
+                server = text("server"),
+                serverPort = text("serverPort"),
+                configType = text("configType").orEmpty(),
+                identity = text("identity").orEmpty(),
+            )
+        }
+        return entries
+    }
+
+    private fun sameText(left: String?, right: String?): Boolean =
+        !left.isNullOrBlank() && !right.isNullOrBlank() &&
+            left.trim().equals(right.trim(), ignoreCase = true)
+
+    /**
+     * The guid in [candidates] (one subscription's configs, in list order,
+     * none already claimed by an earlier favorite) that [entry] now names
+     * after an update replaced the guids, or null when nothing matches.
+     * [identityOf] hashes a candidate the way [entryOf] hashed the favorite.
+     * The tiers are strictest first; the two loosest (port or server changed)
+     * match only when unique, so an ambiguous remarks never stars a guess.
+     */
+    fun match(
+        entry: Entry,
+        candidates: List<Pair<String, ProfileItem>>,
+        identityOf: (String, ProfileItem) -> String,
+    ): String? {
+        if (candidates.isEmpty()) return null
+        if (entry.identity.isNotBlank()) {
+            candidates.firstOrNull { (guid, profile) -> identityOf(guid, profile) == entry.identity }
+                ?.let { return it.first }
+        }
+        fun sameType(profile: ProfileItem) = profile.configType.name == entry.configType
+        candidates.firstOrNull { (_, profile) ->
+            sameType(profile) && sameText(profile.remarks, entry.remarks) &&
+                sameText(profile.server, entry.server) && sameText(profile.serverPort, entry.serverPort)
+        }?.let { return it.first }
+        val sameServer = candidates.filter { (_, profile) ->
+            sameType(profile) && sameText(profile.remarks, entry.remarks) &&
+                sameText(profile.server, entry.server)
+        }
+        if (sameServer.size == 1) return sameServer.single().first
+        val sameRemarks = candidates.filter { (_, profile) ->
+            sameType(profile) && sameText(profile.remarks, entry.remarks)
+        }
+        if (sameRemarks.size == 1) return sameRemarks.single().first
+        return null
     }
 }
