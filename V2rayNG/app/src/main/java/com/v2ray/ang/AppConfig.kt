@@ -131,6 +131,8 @@ object AppConfig {
      * Manual updates are unaffected. See SubscriptionAutoUpdate.
      */
     const val PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER = "pref_auto_update_subscriptions_master"
+    /** Backup encryption password (separate from the WebDAV password); unset/empty = plain backup. See BackupCrypto. */
+    const val PREF_BACKUP_PASSWORD = "pref_backup_password"
     /** Last smart-select winner per network, key suffix is the network key hash. */
     const val PREF_SMART_WINNER_PREFIX = "pref_smart_winner_"
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */

@@ -518,6 +518,15 @@
     <string name="title_webdav_user">نام کاربری</string>
     <string name="title_webdav_pass">رمز عبور</string>
     <string name="title_webdav_remote_path">دایرکتوری راه دور (اختیاری)</string>
+    <string name="title_backup_password">رمز بکاپ</string>
+    <string name="summary_backup_password_set">روشن — بکاپ‌ها با رمز شما رمزنگاری می‌شوند. اگر رمز را فراموش کنید، بکاپ قابل بازیابی نیست.</string>
+    <string name="summary_backup_password_not_set">خاموش — بکاپ‌ها رمزنگاری نمی‌شوند. برای محافظت از لینک‌های اشتراک داخل فایل بکاپ، رمز بگذارید.</string>
+    <string name="title_backup_password_confirm">تکرار رمز بکاپ</string>
+    <string name="message_backup_password_warning">بکاپ‌ها قبل از ذخیره یا آپلود با این رمز رمزنگاری می‌شوند. اگر رمز را فراموش کنید، بکاپ قابل بازیابی نیست. برای خاموش‌کردن رمزنگاری، هر دو فیلد را خالی بگذارید و ذخیره کنید.</string>
+    <string name="toast_backup_password_mismatch">رمزها یکسان نیستند.</string>
+    <string name="title_restore_password">رمز بکاپ را وارد کنید</string>
+    <string name="message_restore_password">این بکاپ رمزنگاری شده است. برای بازیابی، رمز بکاپ آن را وارد کنید.</string>
+    <string name="toast_wrong_backup_password">رمز بکاپ اشتباه است یا فایل بکاپ خراب شده است. چیزی بازیابی نشد.</string>
 
     <string name="share_method_qrcode">کد QR</string>
     <string name="share_method_clipboard">کپی لینک کانفیگ</string>
