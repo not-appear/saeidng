@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
@@ -473,6 +476,72 @@ fun FavoriteStarButton(
             },
             modifier = Modifier.size(22.dp)
         )
+    }
+}
+
+/**
+ * SaeidNG: the star beside search in the main top bar, both themes. With
+ * ~190 subscription tabs the Favorites tab is far from wherever the pager
+ * stands, so this jumps straight to it; tapping again returns to the group
+ * that was on screen before, see MainViewModel.toggleFavoritesView. While
+ * Favorites is on screen the star is filled amber on a highlighted circle;
+ * otherwise it is an amber outline, so it stays easy to spot in both themes.
+ * The badge carries the resolved favorites count (capped at 99+), and is
+ * absent while nothing is starred — the empty Favorites view is still one
+ * tap away.
+ */
+@Composable
+fun FavoritesViewButton(
+    isActive: Boolean,
+    favoriteCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        IconToggleButton(
+            checked = isActive,
+            onCheckedChange = { onClick() },
+            modifier = Modifier
+                .then(
+                    if (isActive) {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xFFF5A623).copy(alpha = 0.22f))
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (isActive) R.drawable.ic_star_24dp else R.drawable.ic_star_border_24dp
+                ),
+                contentDescription = stringResource(R.string.favorites_group),
+                tint = if (isActive) Color(0xFFF5A623) else Color(0xFFE69A00)
+            )
+        }
+        if (favoriteCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clearAndSetSemantics {}
+                    .padding(top = 2.dp, end = 2.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .widthIn(min = 16.dp)
+                    .height(16.dp)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (favoriteCount > 99) "99+" else favoriteCount.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
 

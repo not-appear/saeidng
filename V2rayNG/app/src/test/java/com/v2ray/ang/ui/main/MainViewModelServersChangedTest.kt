@@ -63,7 +63,10 @@ class MainViewModelServersChangedTest {
         /** Whether the list of every group, its id empty, is shown too, as the setting has it. */
         @Volatile
         var showAllGroup = false
-        private var selectedSubscriptionId = ""
+
+        /** SaeidNG: settable before the ViewModel starts, as a persisted selection. */
+        @Volatile
+        var selectedSubscriptionId = ""
 
         /** The moves stored, as the group and the two guids. */
         val moves: MutableList<Triple<String, String, String>> = Collections.synchronizedList(mutableListOf())
@@ -707,6 +710,62 @@ class MainViewModelServersChangedTest {
         assertEquals(0, viewModel.uiState.value.groups.first().serverCount)
         viewModel.awaitServers(groupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID)
         assertEquals(listOf("a", "b"), viewModel.shownServers())
+    }
+
+    @Test
+    fun theStarBesideSearchTogglesFavoritesAndReturnsToThePreviousGroup() = runBlocking {
+        // SaeidNG: the star beside search goes to Favorites from wherever the
+        // pager stands among the subscription tabs, and tapping it again
+        // returns to that group — including the "All" group, whose id is the
+        // empty string, and including Favorites reached by its own tab.
+        val source = FakeSource()
+        source.showAllGroup = true
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        val favorites = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+
+        viewModel.subscriptionIdChanged(SUB)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+        // Nothing starred yet: the empty Favorites view is still reachable.
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(favorites, viewModel.uiState.value.selectedGroupId)
+        assertEquals(0, viewModel.uiState.value.favoriteGuids.size)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+
+        // From "All" and back to "All".
+        viewModel.subscriptionIdChanged("")
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(favorites, viewModel.uiState.value.selectedGroupId)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals("", viewModel.uiState.value.selectedGroupId)
+
+        // Favorites reached by its tab/swipe returns to the group before it.
+        viewModel.subscriptionIdChanged(SUB)
+        viewModel.subscriptionIdChanged(favorites)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+    }
+
+    @Test
+    fun theStarReturnsToTheFirstRealGroupWhenThePreviousOneIsGone() = runBlocking {
+        // SaeidNG: Favorites was the persisted group and the remembered
+        // previous group no longer stands among the tabs (deleted, or its
+        // category hidden): the star returns to the first real group.
+        val source = FakeSource()
+        source.selectedSubscriptionId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+        val savedState = SavedStateHandle(
+            mapOf<String, Any?>("main_group_before_favorites" to "gone")
+        )
+        val viewModel = MainViewModel(mock<Application>(), savedState, source)
+        viewModel.awaitServers("a", "b")
+        assertEquals(
+            com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID,
+            viewModel.uiState.value.selectedGroupId
+        )
+
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
     }
 
     private fun MainViewModel.shownServers(groupId: String = SUB) = serverGroupState(groupId).value.servers.map(ServersCache::guid)

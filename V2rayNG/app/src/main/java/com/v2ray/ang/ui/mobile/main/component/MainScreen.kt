@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toastError
@@ -244,6 +245,8 @@ fun MainScreen(
                 displayText = displayText,
                 selectedServerDelayMillis = selectedServerDelayMillis,
                 favoriteCount = uiState.favoriteGuids.size,
+                isFavoritesActive = uiState.selectedGroupId == AppConfig.FAVORITES_GROUP_ID,
+                onFavoritesClick = { onAction(MainAction.ToggleFavoritesView) },
                 isLoading = isLoading,
                 pagerState = pagerState,
                 onAction = onAction,
@@ -282,6 +285,9 @@ fun MainScreen(
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onDonateClick = { showDonate = true },
+                    isFavoritesActive = uiState.selectedGroupId == AppConfig.FAVORITES_GROUP_ID,
+                    favoriteCount = uiState.favoriteGuids.size,
+                    onFavoritesClick = { onAction(MainAction.ToggleFavoritesView) },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
