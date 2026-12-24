@@ -29,14 +29,7 @@ class TvSubSettingActivity : BaseComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        subscriptions.onScreenShown()
         reload()
-    }
-
-    /** PattNG: what the list stores while out of sight is told to the main screen, see [SubscriptionsViewModel.onScreenHidden]. */
-    override fun onPause() {
-        subscriptions.onScreenHidden()
-        super.onPause()
     }
 
     @Composable

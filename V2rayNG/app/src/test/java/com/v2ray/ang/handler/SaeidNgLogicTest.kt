@@ -557,6 +557,77 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_hisCategoryOrderPutsMyHostTabsFirst() {
+        // His set as reported: My Host moved to the top of the category list,
+        // its five subscriptions first in the tabs, Default (Free Subs) after
+        // the Cloudflare block, uncategorized last — whatever the stored
+        // subscription order interleaves them as.
+        val categories = listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
+        val subs = listOf(
+            sub("default", "Default", category = "Free Subs"),
+            sub("cf1", "cf one", category = "Cloudflare Subs"),
+            sub("smdb", "Saeid Smdb", category = "My Host"),
+            sub("plain1", "plain one"),
+            sub("yakamoz", "Saeid_yakamoz", category = "My Host"),
+            sub("suspended", "suspended one", category = "Suspended CF Subs"),
+            sub("sanaei", "Sanaei", category = "My Host"),
+            sub("cf2", "cf two", category = "Cloudflare Subs"),
+            sub("hnova", "Saeid h.nova", category = "My Host"),
+            sub("import", "import sub", category = "My Host"),
+            sub("plain2", "plain two"),
+        )
+        assertEquals(
+            listOf(
+                "smdb", "yakamoz", "sanaei", "hnova", "import",
+                "cf1", "cf2", "default", "suspended", "plain1", "plain2",
+            ),
+            SubscriptionCategories.tabSubscriptions(categories, subs, emptyList()).map { it.guid }
+        )
+        assertEquals(
+            listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs", null),
+            SubscriptionCategories.group(categories, subs).map { it.category }
+        )
+    }
+
+    @Test
+    fun categories_caseAndWhitespaceVariantsJoinTheCreatedCategory() {
+        // A spelling variant on a subscription, or in the stored list itself,
+        // is the same category: it must not form its own section after the
+        // created ones, in the list or in the tabs.
+        val categories = listOf("  my   HOST ", "Cloudflare Subs", "free subs")
+        val subs = listOf(
+            sub("default", "Default", category = "Free Subs"),
+            sub("cf", "cf one", category = "cloudflare  subs"),
+            sub("smdb", "Saeid Smdb", category = "My Host"),
+            sub("yakamoz", "Saeid_yakamoz", category = "MY  host"),
+            sub("plain", "plain"),
+        )
+        val sections = SubscriptionCategories.group(categories, subs)
+        // The stored spelling (normalized) names the section, variants merged.
+        assertEquals(listOf("my HOST", "Cloudflare Subs", "free subs", null), sections.map { it.category })
+        assertEquals(listOf("smdb", "yakamoz"), sections[0].subscriptions.map { it.guid })
+        assertEquals(
+            listOf("smdb", "yakamoz", "cf", "default", "plain"),
+            SubscriptionCategories.tabSubscriptions(categories, subs, emptyList()).map { it.guid }
+        )
+        // Hidden and collapsed match the same way, in either spelling.
+        assertTrue(SubscriptionCategories.isHidden(listOf("MY HOST"), "my  host"))
+        assertEquals(
+            listOf("smdb", "yakamoz", "default", "plain"),
+            SubscriptionCategories.tabSubscriptions(categories, subs, listOf(" Cloudflare   SUBS "))
+                .map { it.guid }
+        )
+        assertEquals(
+            emptyList<String>(),
+            SubscriptionCategories.withHidden(listOf("my host"), "My Host", hide = false)
+        )
+        assertTrue(SubscriptionCategories.isCollapsed(listOf("my host"), "My Host"))
+        assertTrue(SubscriptionCategories.same(" My  Host ", "my host"))
+        assertFalse(SubscriptionCategories.same("My Host", null))
+        assertTrue(SubscriptionCategories.same(null, "  "))
+    }
+
+    @Test
     fun categories_collapsedStateRoundtripsIncludingUncategorized() {
         var collapsed = SubscriptionCategories.withCollapsed(emptyList(), "Free Subs", collapse = true)
         collapsed = SubscriptionCategories.withCollapsed(collapsed, null, collapse = true)

@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 786
-        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); category order drives tab order, Move to top/bottom.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.8"
+        versionCode = 787
+        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); tab order follows category order reliably (always announce).
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.9"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

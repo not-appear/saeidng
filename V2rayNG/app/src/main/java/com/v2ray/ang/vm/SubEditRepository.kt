@@ -122,8 +122,10 @@ interface SubscriptionListSource {
     suspend fun deleteCategory(name: String): Boolean
 
     /**
-     * Tells the main screen the groups of the subscriptions changed, for it to set them up again at once: for a change
-     * stored after the list closed, which the list's return to it no longer reports.
+     * Tells the main screen the groups of the subscriptions changed, for it to set them up again at once. SaeidNG:
+     * sent for every taken group-changing write once the last pending one is stored, open list or closed, so the
+     * top tabs never wait on the list's return (whose flag is consumed whenever it closes, possibly before a
+     * queued write lands) or on a restart.
      */
     fun announceGroupsChanged()
 
@@ -218,8 +220,14 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
     override suspend fun loadHiddenCategories(): List<String> =
         withContext(Dispatchers.IO) { MmkvManager.decodeHiddenSubscriptionCategories() }
 
+    // SaeidNG: hiding/showing decides which tabs stand, so the main screen sets
+    // them up again on return too, like the other group changes above.
     override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
-        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategoryHidden(name, hidden) }
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySetSubscriptionCategoryHidden(name, hidden).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
 
     override suspend fun loadCollapsedCategories(): List<String> =
         withContext(Dispatchers.IO) { MmkvManager.decodeCollapsedSubscriptionCategories() }
