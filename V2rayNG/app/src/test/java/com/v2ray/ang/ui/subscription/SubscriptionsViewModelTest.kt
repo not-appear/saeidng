@@ -743,10 +743,11 @@ class SubscriptionsViewModelTest {
         assertEquals(listOf("b", "c", "d", "a", "e", "f"), viewModel.shown())
         assertEquals(listOf("b", "c", "d", "a", "e", "f"), source.stored.map { it.guid })
 
-        // Top of Cloudflare Subs again, from the bottom.
+        // Top of Cloudflare Subs again, from the bottom: first among its
+        // category again (b, of another category, keeps its stored place).
         viewModel.moveWithinCategoryToEdge("a", top = true)
-        assertEquals(listOf("a", "b", "c", "d", "e", "f"), viewModel.shown())
-        assertEquals(listOf("a", "b", "c", "d", "e", "f"), source.stored.map { it.guid })
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), viewModel.shown())
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), source.stored.map { it.guid })
 
         // Already at that end, or alone in its category: nothing is stored.
         val writes = source.done.size
@@ -756,12 +757,12 @@ class SubscriptionsViewModelTest {
         viewModel.moveWithinCategoryToEdge("b", top = false)
         viewModel.moveWithinCategoryToEdge("gone", top = true)
         assertEquals(writes, source.done.size)
-        assertEquals(listOf("a", "b", "c", "d", "e", "f"), viewModel.shown())
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), viewModel.shown())
 
         // The uncategorized section is its own: top/bottom works among them.
         viewModel.moveWithinCategoryToEdge("f", top = true)
-        assertEquals(listOf("a", "b", "c", "d", "f", "e"), viewModel.shown())
-        assertEquals(listOf("a", "b", "c", "d", "f", "e"), source.stored.map { it.guid })
+        assertEquals(listOf("b", "a", "c", "d", "f", "e"), viewModel.shown())
+        assertEquals(listOf("b", "a", "c", "d", "f", "e"), source.stored.map { it.guid })
     }
 
     @Test
