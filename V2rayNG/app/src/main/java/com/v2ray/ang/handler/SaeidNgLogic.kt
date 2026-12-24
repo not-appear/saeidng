@@ -808,6 +808,33 @@ object SubscriptionCategories {
         if (hidden.isEmpty()) subscriptions
         else subscriptions.filterNot { isHidden(hidden, it.subscription.category) }
 
+    /**
+     * The top tabs in the order the main screen shows them: the category order
+     * drives the tab order, so the subscriptions of the first category come
+     * first, then the second category's, and so on — the same sections, in
+     * the same order, as the grouped subscription list ([group]), flattened.
+     * Inside a category the subscriptions keep their stored list order (the
+     * order [subscriptions] arrives in); a category found only on a
+     * subscription follows the created ones, as in the list; the
+     * uncategorized subscriptions come last; a hidden category's
+     * subscriptions get no tab at all. The "All" pseudo-subscription (blank
+     * guid) is not a subscription and keeps its place at the front, right
+     * after the virtual Favorites tab the caller puts before these. An empty
+     * category contributes no tab. Reordering the categories, or moving a
+     * subscription to another category, therefore reorders the tabs the next
+     * time they are set up — no restart, the caller refreshes on return from
+     * the subscription list.
+     */
+    fun tabSubscriptions(
+        categories: List<String>,
+        subscriptions: List<SubscriptionCache>,
+        hidden: List<String>
+    ): List<SubscriptionCache> {
+        val (all, real) = visibleSubscriptions(subscriptions, hidden)
+            .partition { it.guid.isEmpty() }
+        return all + group(categories, real).flatMap { it.subscriptions }
+    }
+
     /** The collapsed list's key for [category]: its name, or "" for the uncategorized section. */
     fun collapseKey(category: String?): String = normalize(category) ?: ""
 

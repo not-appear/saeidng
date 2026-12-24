@@ -540,6 +540,8 @@
     <string name="action_set_category">تعیین دسته‌بندی</string>
     <string name="action_move_up">انتقال به بالا</string>
     <string name="action_move_down">انتقال به پایین</string>
+    <string name="action_move_to_top">انتقال به اول دسته</string>
+    <string name="action_move_to_bottom">انتقال به آخر دسته</string>
     <string name="category_chip">دسته‌بندی: %1$s \u25BE</string>
     <string name="acc_show_category_in_top_bar">نمایش دسته‌بندی در نوار بالا</string>
     <string name="toast_category_hidden">دسته‌بندی این کانفیگ پنهان است. در اشتراک‌ها دوباره روشنش کنید.</string>

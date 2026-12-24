@@ -109,10 +109,23 @@ class MainViewModelServersChangedTest {
         override fun getConfirmRemove() = false
         override fun getDoubleColumnDisplay() = false
         override fun getStringArray(resId: Int) = emptyList<String>()
-        override fun getSubscriptions() = buildList {
+        /** SaeidNG: the subscriptions as stored, when a test sets them; null keeps the one-subscription list. */
+        @Volatile
+        var storedSubscriptions: List<SubscriptionCache>? = null
+
+        /** SaeidNG: the created categories in order, and the hidden ones, as stored. */
+        @Volatile
+        var subscriptionCategories: List<String> = emptyList()
+
+        @Volatile
+        var hiddenSubscriptionCategories: List<String> = emptyList()
+
+        override fun getSubscriptions() = storedSubscriptions ?: buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
             add(SubscriptionCache(SUB, SubscriptionItem(remarks = "Sub")))
         }
+        override fun getSubscriptionCategories() = subscriptionCategories
+        override fun getHiddenSubscriptionCategories() = hiddenSubscriptionCategories
         /** Shut by a test, the next reading of the list of every group waits on it after it read the group, see [readingHeld]. */
         @Volatile
         var holdNextAllRowsRead: CountDownLatch? = null
@@ -770,6 +783,62 @@ class MainViewModelServersChangedTest {
 
         viewModel.onAction(MainAction.ToggleFavoritesView)
         assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+    }
+
+    @Test
+    fun tabsFollowCategoryOrderAndReorderingKeepsTheSelectedTabAndConfig() = runBlocking {
+        // SaeidNG: the category order drives the top tab order — first
+        // category's subscriptions first, uncategorized last, hidden ones
+        // without a tab, Favorites and "All" at the front as before — and a
+        // reorder refresh keeps the selected tab and the active config.
+        fun sub(guid: String, category: String? = null) =
+            SubscriptionCache(guid, SubscriptionItem(remarks = guid, category = category))
+        val source = FakeSource()
+        source.storedSubscriptions = listOf(
+            sub(""),
+            sub("host1", "My Host"),
+            sub("cf1", "Cloudflare Subs"),
+            sub("free1", "Free Subs"),
+            sub("cf2", "Cloudflare Subs"),
+            sub("host2", "My Host"),
+            sub("plain"),
+            sub("suspended", "Suspended CF Subs"),
+        )
+        source.subscriptionCategories =
+            listOf("Cloudflare Subs", "My Host", "Free Subs", "Suspended CF Subs")
+        source.hiddenSubscriptionCategories = listOf("Suspended CF Subs")
+        source.persistedSelectedGroupId = "host2"
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        val favorites = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+
+        suspend fun awaitTabs(vararg ids: String) {
+            withTimeout(5_000) {
+                viewModel.uiState.first { it.groups.map { group -> group.id } == ids.toList() }
+            }
+        }
+        awaitTabs(favorites, "", "cf1", "cf2", "host1", "host2", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
+
+        // Reordering the categories reorders the tabs on the next refresh,
+        // no restart; the selected tab and config stay where they were.
+        source.subscriptionCategories =
+            listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
+        viewModel.onAction(MainAction.RefreshGroups)
+        awaitTabs(favorites, "", "host1", "host2", "cf1", "cf2", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
+
+        // Changing a subscription's category moves its tab into that
+        // category's block at its stored-order place.
+        source.storedSubscriptions = source.storedSubscriptions!!.map {
+            if (it.guid == "cf1") sub("cf1", "Free Subs") else it
+        }
+        viewModel.onAction(MainAction.RefreshGroups)
+        awaitTabs(favorites, "", "host1", "host2", "cf2", "cf1", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
     }
 
     private fun MainViewModel.shownServers(groupId: String = SUB) = serverGroupState(groupId).value.servers.map(ServersCache::guid)
