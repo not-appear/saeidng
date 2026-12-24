@@ -124,18 +124,7 @@ class SubSettingActivity : BaseComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.onScreenShown()
         viewModel.reload()
-    }
-
-    /**
-     * PattNG: what the list stores while out of sight is told to the main screen, see
-     * [SubscriptionsViewModel.onScreenHidden]: this runs before the main screen gets the list's result, whether the list
-     * finishes itself or the system closes it, as when the notification brings the main screen up.
-     */
-    override fun onPause() {
-        viewModel.onScreenHidden()
-        super.onPause()
     }
 
     private fun removeSub(subId: String) {
@@ -201,7 +190,7 @@ fun SubSettingScreen(
     // SaeidNG: the first and last subscription of each category in the whole list (not
     // only the ones a search shows), for the row menu's Move to top/bottom at the ends.
     val categoryEdges = remember(subscriptions) {
-        subscriptions.groupBy { SubscriptionCategories.normalize(it.subscription.category) }
+        subscriptions.groupBy { SubscriptionCategories.key(it.subscription.category) }
             .mapValues { (_, peers) -> peers.first().guid to peers.last().guid }
     }
 
@@ -216,9 +205,9 @@ fun SubSettingScreen(
         val toId = to.key as? String ?: return@rememberReorderableLazyListState
         val fromSub = subscriptions.firstOrNull { it.guid == fromId } ?: return@rememberReorderableLazyListState
         val toSub = subscriptions.firstOrNull { it.guid == toId } ?: return@rememberReorderableLazyListState
-        if (SubscriptionCategories.normalize(fromSub.subscription.category) !=
-            SubscriptionCategories.normalize(toSub.subscription.category)
-        ) return@rememberReorderableLazyListState
+        if (!SubscriptionCategories.same(fromSub.subscription.category, toSub.subscription.category)) {
+            return@rememberReorderableLazyListState
+        }
         viewModel.moveById(fromId, toId)
     }
 
@@ -354,10 +343,10 @@ fun SubSettingScreen(
                                             { viewModel.moveById(subCache.guid, section.subscriptions[indexInSection + 1].guid) }
                                         } else null,
                                         // Top/bottom of the whole category, even while searching.
-                                        onMoveToTop = categoryEdges[section.category]?.first
+                                        onMoveToTop = categoryEdges[SubscriptionCategories.key(section.category)]?.first
                                             ?.takeIf { it != subCache.guid }
                                             ?.let { { viewModel.moveWithinCategoryToEdge(subCache.guid, top = true) } },
-                                        onMoveToBottom = categoryEdges[section.category]?.second
+                                        onMoveToBottom = categoryEdges[SubscriptionCategories.key(section.category)]?.second
                                             ?.takeIf { it != subCache.guid }
                                             ?.let { { viewModel.moveWithinCategoryToEdge(subCache.guid, top = false) } }
                                     )
@@ -400,7 +389,9 @@ fun SubSettingScreen(
                 }
             },
             title = stringResource(R.string.title_subscription_category),
-            selectedOption = target.subscription.category?.takeIf { it in categories },
+            selectedOption = categories.firstOrNull {
+                SubscriptionCategories.same(it, target.subscription.category)
+            },
             showRadio = true,
             onSelected = { option ->
                 categoryTarget = null

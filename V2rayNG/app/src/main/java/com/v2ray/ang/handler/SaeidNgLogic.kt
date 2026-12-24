@@ -696,9 +696,21 @@ object SubscriptionCategories {
     fun normalize(name: String?): String? =
         name?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }
 
-    /** Whether [categories] already holds [name], ignoring case, so "CF Subs" and "cf subs" cannot both exist. */
+    /**
+     * The name two spellings of one category share: [normalize]d and lowercased, so
+     * "My Host", "my  host" and " MY HOST " are the same category wherever a name is
+     * matched — a subscription a backup wrote with another spelling still belongs to
+     * the created category, instead of forming its own section after the created
+     * ones in the list and the top tabs. Null for no category (null or blank).
+     */
+    fun key(name: String?): String? = normalize(name)?.lowercase()
+
+    /** Whether [a] and [b] name the same category, see [key]; no category matches only no category. */
+    fun same(a: String?, b: String?): Boolean = key(a) == key(b)
+
+    /** Whether [categories] already holds [name], so "CF Subs" and "cf subs" cannot both exist, see [key]. */
     fun contains(categories: List<String>, name: String): Boolean =
-        categories.any { it.equals(name, ignoreCase = true) }
+        categories.any { same(it, name) }
 
     /**
      * [categories] with [name] added at the end; unchanged when the name is
@@ -716,12 +728,13 @@ object SubscriptionCategories {
      */
     fun rename(categories: List<String>, old: String, new: String?): List<String> {
         val normalized = normalize(new) ?: return categories
-        if (categories.any { it != old && it.equals(normalized, ignoreCase = true) }) return categories
-        return categories.map { if (it == old) normalized else it }
+        if (categories.any { !same(it, old) && same(it, normalized) }) return categories
+        return categories.map { if (same(it, old)) normalized else it }
     }
 
     /** [categories] without [name]. Its subscriptions become uncategorized; they are not deleted. */
-    fun remove(categories: List<String>, name: String): List<String> = categories - name
+    fun remove(categories: List<String>, name: String): List<String> =
+        categories.filterNot { same(it, name) }
 
     /**
      * [categories] with [name] moved one place [delta] (-1 = up, +1 = down), swapping with its
@@ -729,7 +742,7 @@ object SubscriptionCategories {
      * section is not a category and never takes part: it always stays last, see [group].
      */
     fun move(categories: List<String>, name: String, delta: Int): List<String> {
-        val from = categories.indexOf(name)
+        val from = categories.indexOfFirst { same(it, name) }
         val to = from + delta
         if (from < 0 || to !in categories.indices) return categories
         return categories.toMutableList().apply {
@@ -771,13 +784,27 @@ object SubscriptionCategories {
      * visible), then any category found on a subscription but missing from
      * [categories] (as a restored backup could hold), then the uncategorized
      * subscriptions last — that section only when it has any. Subscriptions
-     * keep their list order inside a section.
+     * keep their list order inside a section. Names match by [key], and the
+     * stored list's own entries are [normalize]d and de-duplicated first, so a
+     * spelling variant on a subscription (or in the stored list) joins the
+     * created category's section under the stored spelling instead of forming
+     * a section of its own after the created ones.
      */
     fun group(categories: List<String>, subscriptions: List<SubscriptionCache>): List<Section> {
-        val byCategory = subscriptions.groupBy { normalize(it.subscription.category) }
-        val sections = categories.map { Section(it, byCategory[it].orEmpty()) }.toMutableList()
+        val created = categories.mapNotNull { normalize(it) }.distinctBy { key(it) }
+        // The spelling a section is shown under, by key: the created list's for
+        // its categories, else the first spelling a subscription carries.
+        val shown = LinkedHashMap<String, String>()
+        created.forEach { shown[key(it)!!] = it }
+        val byCategory = LinkedHashMap<String?, MutableList<SubscriptionCache>>()
+        for (subscription in subscriptions) {
+            val name = normalize(subscription.subscription.category)
+            val section = name?.let { shown.getOrPut(key(it)!!) { it } }
+            byCategory.getOrPut(section) { mutableListOf() } += subscription
+        }
+        val sections = created.map { Section(it, byCategory[it].orEmpty()) }.toMutableList()
         for ((category, subs) in byCategory) {
-            if (category != null && category !in categories) sections += Section(category, subs)
+            if (category != null && category !in created) sections += Section(category, subs)
         }
         byCategory[null]?.let { if (it.isNotEmpty()) sections += Section(null, it) }
         return sections
@@ -785,14 +812,14 @@ object SubscriptionCategories {
 
     /** Whether [category] is hidden from the top tabs; uncategorized (null) never is. */
     fun isHidden(hidden: List<String>, category: String?): Boolean =
-        category != null && normalize(category) in hidden
+        category != null && hidden.any { same(it, category) }
 
     /** [hidden] with [name] hidden or shown as [hide] says; unchanged when already so. */
     fun withHidden(hidden: List<String>, name: String, hide: Boolean): List<String> {
         val normalized = normalize(name) ?: return hidden
         return when {
-            hide && normalized !in hidden -> hidden + normalized
-            !hide -> hidden - normalized
+            hide && !isHidden(hidden, normalized) -> hidden + normalized
+            !hide -> hidden.filterNot { same(it, normalized) }
             else -> hidden
         }
     }
@@ -840,14 +867,14 @@ object SubscriptionCategories {
 
     /** Whether [category]'s section is collapsed in the subscription list. */
     fun isCollapsed(collapsed: List<String>, category: String?): Boolean =
-        collapseKey(category) in collapsed
+        collapsed.any { same(it, category) }
 
     /** [collapsed] with [category] collapsed or expanded as [collapse] says; unchanged when already so. */
     fun withCollapsed(collapsed: List<String>, category: String?, collapse: Boolean): List<String> {
         val key = collapseKey(category)
         return when {
-            collapse && key !in collapsed -> collapsed + key
-            !collapse -> collapsed - key
+            collapse && !isCollapsed(collapsed, category) -> collapsed + key
+            !collapse -> collapsed.filterNot { same(it, category) }
             else -> collapsed
         }
     }
@@ -861,7 +888,7 @@ object SubscriptionCategories {
         for (elem in array) {
             val raw = elem.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString ?: continue
             val key = collapseKey(raw)
-            if (key !in keys) keys += key
+            if (keys.none { same(it, key) }) keys += key
         }
         return keys
     }

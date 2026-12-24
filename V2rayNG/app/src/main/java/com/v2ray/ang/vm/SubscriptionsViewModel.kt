@@ -84,11 +84,14 @@ class SubscriptionsViewModel(
     /** PattNG: the writes asked for and not done yet, counted on the main thread, see [store]. */
     private var pendingWrites = 0
 
-    /** PattNG: whether the screen is out of sight, see [onScreenHidden]. */
-    private var hidden = false
-
-    /** PattNG: whether a delete or a move stored while the screen was out of sight is still to be told, see [store]. */
-    private var groupsChangedWhileHidden = false
+    /**
+     * SaeidNG: whether a stored change the main screen's groups depend on is still to be
+     * told to it, see [store]. Told once the last pending write is done, whether the list
+     * is still on screen or already closed: the return-to-main refresh alone cannot be
+     * relied on, because it consumes its flag whenever the list happens to close, which
+     * can be before a queued write lands (and some group changes set no flag at all).
+     */
+    private var groupsChangedPending = false
 
     fun getAll(): List<SubscriptionCache> = subscriptions.toList()
 
@@ -205,10 +208,10 @@ class SubscriptionsViewModel(
         val shown = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
         changes++
         _categoriesFlow.value = shown
-        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.map { if (it == old) normalized else it }
-        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.map { if (it == old) normalized else it }
+        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.map { if (SubscriptionCategories.same(it, old)) normalized else it }
+        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.map { if (SubscriptionCategories.same(it, old)) normalized else it }
         subscriptions.replaceAll {
-            if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = normalized)) else it
+            if (SubscriptionCategories.same(it.subscription.category, old)) it.copy(subscription = it.subscription.copy(category = normalized)) else it
         }
         _subsFlow.value = subscriptions.toList()
         store(changesGroups = false) { source.renameCategory(old, normalized) }
@@ -221,10 +224,10 @@ class SubscriptionsViewModel(
     fun deleteCategory(name: String) {
         changes++
         _categoriesFlow.value = SubscriptionCategories.remove(_categoriesFlow.value, name)
-        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value - name
-        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value - name
+        _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.filterNot { SubscriptionCategories.same(it, name) }
+        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.filterNot { SubscriptionCategories.same(it, name) }
         subscriptions.replaceAll {
-            if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
+            if (SubscriptionCategories.same(it.subscription.category, name)) it.copy(subscription = it.subscription.copy(category = null)) else it
         }
         _subsFlow.value = subscriptions.toList()
         // SaeidNG: its subscriptions become uncategorized, so their tabs move to the end.
@@ -305,9 +308,7 @@ class SubscriptionsViewModel(
         // subscription moves nothing (changing category is the chip / "Set category" menu).
         val from = subscriptions.firstOrNull { it.guid == fromId } ?: return
         val to = subscriptions.firstOrNull { it.guid == toId } ?: return
-        if (SubscriptionCategories.normalize(from.subscription.category) !=
-            SubscriptionCategories.normalize(to.subscription.category)
-        ) return
+        if (!SubscriptionCategories.same(from.subscription.category, to.subscription.category)) return
         if (!subscriptions.moveItem(subscriptions.indexOfFirst { it.guid == fromId }, subscriptions.indexOfFirst { it.guid == toId })) return
         changes++
         _subsFlow.value = subscriptions.toList()
@@ -324,9 +325,8 @@ class SubscriptionsViewModel(
      */
     fun moveWithinCategoryToEdge(subId: String, top: Boolean) {
         val sub = subscriptions.firstOrNull { it.guid == subId } ?: return
-        val category = SubscriptionCategories.normalize(sub.subscription.category)
         val peers = subscriptions.filter {
-            SubscriptionCategories.normalize(it.subscription.category) == category
+            SubscriptionCategories.same(it.subscription.category, sub.subscription.category)
         }
         val target = if (top) peers.firstOrNull() else peers.lastOrNull()
         if (target == null || target.guid == subId) return
@@ -339,25 +339,13 @@ class SubscriptionsViewModel(
     }
 
     /**
-     * PattNG: the screen goes out of sight, as when it closes, whoever closes it. The main screen sets its groups up again
-     * when the list returns to it, on what the list stored by then; of a delete or a move stored while the list is out
-     * of sight, it is told once the last write is done, see [SubscriptionListSource.announceGroupsChanged].
-     */
-    fun onScreenHidden() {
-        hidden = true
-    }
-
-    /** PattNG: the screen is in sight again: what it stores now, its return to the main screen reports. */
-    fun onScreenShown() {
-        hidden = false
-    }
-
-    /**
      * PattNG: runs [write] in its turn, to its end even when the screen is gone by then, which a change shown is owed. A
-     * write the storage refused is told, and the subscriptions are read anew, for the list to show them as stored. A
-     * write that [changesGroups], stored while the screen is out of sight, is told to the main screen once the last
-     * write is done, see [onScreenHidden]. Gives the write, done once it is stored, or refused and the subscriptions read
-     * anew.
+     * write the storage refused is told, and the subscriptions are read anew, for the list to show them as stored.
+     * SaeidNG: a taken write that [changesGroups] is always told to the main screen once the last pending write is
+     * done, whether the list is still open or already closed, see [groupsChangedPending] — so the top tabs follow a
+     * category reorder, assignment, hide/show, delete or move without waiting for a return or a restart, and a write
+     * landing after the list closed is not lost. Gives the write, done once it is stored, or refused and the
+     * subscriptions read anew.
      */
     private fun store(changesGroups: Boolean, write: suspend () -> Boolean): Job {
         pendingWrites++
@@ -365,9 +353,9 @@ class SubscriptionsViewModel(
             val taken = withContext(NonCancellable) {
                 storage.withLock { write() }.also { taken ->
                     pendingWrites--
-                    if (taken && changesGroups && hidden) groupsChangedWhileHidden = true
-                    if (pendingWrites == 0 && groupsChangedWhileHidden) {
-                        groupsChangedWhileHidden = false
+                    if (taken && changesGroups) groupsChangedPending = true
+                    if (pendingWrites == 0 && groupsChangedPending) {
+                        groupsChangedPending = false
                         source.announceGroupsChanged()
                     }
                 }
