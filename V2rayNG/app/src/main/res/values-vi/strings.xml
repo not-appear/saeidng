@@ -525,6 +525,16 @@
     <string name="title_restore_password">Enter backup password</string>
     <string name="message_restore_password">This backup is encrypted. Enter its backup password to restore it.</string>
     <string name="toast_wrong_backup_password">Wrong backup password, or the backup file is corrupted. Nothing was restored.</string>
+    <string name="title_subscription_category">Category</string>
+    <string name="action_new_category">New category</string>
+    <string name="action_rename_category">Rename category</string>
+    <string name="action_delete_category">Delete category</string>
+    <string name="category_uncategorized">Uncategorized</string>
+    <string name="category_none">No category</string>
+    <string name="hint_category_name">Category name</string>
+    <string name="message_delete_category">Delete this category? Its subscriptions become uncategorized; none of them is deleted.</string>
+    <string name="hint_search_subscriptions">Search subscriptions</string>
+    <string name="toast_category_exists">A category with this name already exists.</string>
 
     <string name="share_method_qrcode">Mã QR</string>
     <string name="share_method_clipboard">Sao chép liên kết cấu hình</string>

@@ -527,6 +527,16 @@
     <string name="title_restore_password">رمز بکاپ را وارد کنید</string>
     <string name="message_restore_password">این بکاپ رمزنگاری شده است. برای بازیابی، رمز بکاپ آن را وارد کنید.</string>
     <string name="toast_wrong_backup_password">رمز بکاپ اشتباه است یا فایل بکاپ خراب شده است. چیزی بازیابی نشد.</string>
+    <string name="title_subscription_category">دسته‌بندی</string>
+    <string name="action_new_category">دسته‌بندی جدید</string>
+    <string name="action_rename_category">تغییر نام دسته‌بندی</string>
+    <string name="action_delete_category">حذف دسته‌بندی</string>
+    <string name="category_uncategorized">بدون دسته‌بندی</string>
+    <string name="category_none">بدون دسته‌بندی</string>
+    <string name="hint_category_name">نام دسته‌بندی</string>
+    <string name="message_delete_category">این دسته‌بندی حذف شود؟ اشتراک‌های آن بدون دسته‌بندی می‌شوند؛ هیچ‌کدام حذف نمی‌شوند.</string>
+    <string name="hint_search_subscriptions">جستجوی اشتراک‌ها</string>
+    <string name="toast_category_exists">دسته‌بندی‌ای با این نام از قبل وجود دارد.</string>
 
     <string name="share_method_qrcode">کد QR</string>
     <string name="share_method_clipboard">کپی لینک کانفیگ</string>

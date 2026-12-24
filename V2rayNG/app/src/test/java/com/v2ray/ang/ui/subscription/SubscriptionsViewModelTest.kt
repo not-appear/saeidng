@@ -86,6 +86,36 @@ class SubscriptionsViewModelTest {
             return true
         }
 
+        var categories: List<String> = emptyList()
+
+        override suspend fun loadCategories(): List<String> = categories
+
+        override suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean =
+            write("category $subId $category") {
+                if (category != null && category !in categories) categories = categories + category
+                stored = stored.map {
+                    if (it.guid == subId) it.copy(subscription = it.subscription.copy(category = category)) else it
+                }
+            }
+
+        override suspend fun createCategory(name: String): Boolean = write("createCategory $name") {
+            if (name !in categories) categories = categories + name
+        }
+
+        override suspend fun renameCategory(old: String, new: String): Boolean = write("renameCategory $old $new") {
+            categories = categories.map { if (it == old) new else it }
+            stored = stored.map {
+                if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = new)) else it
+            }
+        }
+
+        override suspend fun deleteCategory(name: String): Boolean = write("deleteCategory $name") {
+            categories = categories - name
+            stored = stored.map {
+                if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
+            }
+        }
+
         override suspend fun loadSubscriptions(): List<SubscriptionCache> {
             loads++
             loadGate?.await()
@@ -593,5 +623,28 @@ class SubscriptionsViewModelTest {
         gate.complete(Unit)
 
         assertEquals(SubscriptionUpdateOptions(), stored.await())
+    }
+
+    @Test
+    fun categoriesAreAssignedCreatedRenamedAndDeletedWithoutDeletingSubscriptions() {
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        viewModel.setCategory("a", "Cloudflare Subs")
+        assertEquals(listOf("Cloudflare Subs"), viewModel.categoriesFlow.value)
+        assertEquals("Cloudflare Subs", viewModel.subsFlow.value.first { it.guid == "a" }.subscription.category)
+        assertEquals("Cloudflare Subs", source.stored.first { it.guid == "a" }.subscription.category)
+
+        viewModel.createCategory("My Host")
+        viewModel.setCategory("b", "My Host")
+        viewModel.renameCategory("My Host", "My Server")
+        assertEquals(listOf("Cloudflare Subs", "My Server"), viewModel.categoriesFlow.value)
+        assertEquals("My Server", source.stored.first { it.guid == "b" }.subscription.category)
+
+        viewModel.deleteCategory("Cloudflare Subs")
+        assertEquals(listOf("My Server"), viewModel.categoriesFlow.value)
+        // The subscription stays, uncategorized.
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+        assertEquals(null, source.stored.first { it.guid == "a" }.subscription.category)
     }
 }
