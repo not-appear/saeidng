@@ -85,6 +85,27 @@ interface SubscriptionListSource {
      */
     suspend fun moveSubscription(fromId: String, toId: String): Boolean
 
+    /** SaeidNG: the categories the user created, in creation order. */
+    suspend fun loadCategories(): List<String>
+
+    /**
+     * SaeidNG: puts the subscription [subId] names into [category] (null = uncategorized), creating the category
+     * when it is new. False, with nothing written, when the storage refused it.
+     */
+    suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean
+
+    /** SaeidNG: creates the empty category [name] names. False when the storage refused it. */
+    suspend fun createCategory(name: String): Boolean
+
+    /** SaeidNG: renames the category [old] to [new], its subscriptions following. False when the storage refused it. */
+    suspend fun renameCategory(old: String, new: String): Boolean
+
+    /**
+     * SaeidNG: deletes the category [name]; its subscriptions become uncategorized, none is deleted.
+     * False when the storage refused it.
+     */
+    suspend fun deleteCategory(name: String): Boolean
+
     /**
      * Tells the main screen the groups of the subscriptions changed, for it to set them up again at once: for a change
      * stored after the list closed, which the list's return to it no longer reports.
@@ -154,6 +175,22 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
                 if (moved) SettingsChangeManager.makeSetupGroupTab()
             }
         }
+
+    override suspend fun loadCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeSubscriptionCategories() }
+
+    // A refusal is logged by MmkvManager.trySetSubscriptionCategory.
+    override suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategory(subId, category) }
+
+    override suspend fun createCategory(name: String): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.tryCreateSubscriptionCategory(name) }
+
+    override suspend fun renameCategory(old: String, new: String): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }
+
+    override suspend fun deleteCategory(name: String): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.tryDeleteSubscriptionCategory(name) }
 
     // The main screen sets its groups up again on this message, as after an update, see MainViewModel.
     override fun announceGroupsChanged() {

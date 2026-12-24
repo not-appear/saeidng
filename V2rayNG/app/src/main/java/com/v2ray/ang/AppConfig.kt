@@ -134,6 +134,10 @@ object AppConfig {
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */
     const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
     const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"
+    /** Subscription categories the user created, JSON array of names in creation order; see SubscriptionCategories. */
+    const val PREF_SUBSCRIPTION_CATEGORIES = "pref_subscription_categories"
+    /** Whether the preset subscription categories were seeded once; set forever after, so a deleted preset stays deleted. */
+    const val PREF_SUBSCRIPTION_CATEGORIES_SEEDED = "pref_subscription_categories_seeded"
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"

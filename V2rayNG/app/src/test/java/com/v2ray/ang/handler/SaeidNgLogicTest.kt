@@ -4,6 +4,9 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.dto.entities.SubscriptionCache
+import com.v2ray.ang.dto.entities.SubscriptionItem
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -367,5 +370,99 @@ class SaeidNgLogicTest {
         )
         assertEquals("h.test", hy2.get("address").asString)
         assertEquals(2, hy2.size())
+    }
+
+    private fun sub(guid: String, remarks: String, category: String? = null, url: String = "") =
+        SubscriptionCache(guid, SubscriptionItem(remarks = remarks, url = url, category = category))
+
+    @Test
+    fun categories_normalizeTrimsAndRejectsBlank() {
+        assertEquals("Cloudflare Subs", SubscriptionCategories.normalize("  Cloudflare   Subs "))
+        assertNull(SubscriptionCategories.normalize("   "))
+        assertNull(SubscriptionCategories.normalize(null))
+    }
+
+    @Test
+    fun categories_seedPresetsOnceOnly() {
+        assertEquals(SubscriptionCategories.PRESETS, SubscriptionCategories.seed(emptyList(), seeded = false))
+        // Already seeded: deleting every preset must not bring them back.
+        assertEquals(emptyList<String>(), SubscriptionCategories.seed(emptyList(), seeded = true))
+        // Stored categories (as a script-written backup could hold) are kept, presets not added.
+        assertEquals(listOf("Mine"), SubscriptionCategories.seed(listOf("Mine"), seeded = false))
+    }
+
+    @Test
+    fun categories_crudKeepsOrderAndRefusesDuplicates() {
+        var categories = SubscriptionCategories.add(emptyList(), "Cloudflare Subs")
+        categories = SubscriptionCategories.add(categories, "My Host")
+        categories = SubscriptionCategories.add(categories, "cloudflare subs")
+        categories = SubscriptionCategories.add(categories, "  ")
+        assertEquals(listOf("Cloudflare Subs", "My Host"), categories)
+
+        categories = SubscriptionCategories.rename(categories, "My Host", "My Server")
+        assertEquals(listOf("Cloudflare Subs", "My Server"), categories)
+        // Renaming onto another category's name, ignoring case, changes nothing; recasing itself is fine.
+        assertEquals(categories, SubscriptionCategories.rename(categories, "My Server", "cloudflare SUBS"))
+        assertEquals(
+            listOf("Cloudflare Subs", "MY SERVER"),
+            SubscriptionCategories.rename(categories, "My Server", "MY SERVER")
+        )
+
+        assertEquals(listOf("Cloudflare Subs"), SubscriptionCategories.remove(categories, "My Server"))
+    }
+
+    @Test
+    fun categories_groupOrdersSectionsAndKeepsUncategorizedLast() {
+        val subs = listOf(
+            sub("1", "one", category = "My Host"),
+            sub("2", "two"),
+            sub("3", "three", category = "Cloudflare Subs"),
+            sub("4", "four", category = "Restored Only"),
+            sub("5", "five", category = "My Host"),
+        )
+        val sections = SubscriptionCategories.group(listOf("Cloudflare Subs", "Empty", "My Host"), subs)
+        assertEquals(
+            listOf("Cloudflare Subs", "Empty", "My Host", "Restored Only", null),
+            sections.map { it.category }
+        )
+        assertEquals(listOf("1", "5"), sections[2].subscriptions.map { it.guid })
+        assertEquals(listOf("2"), sections.last().subscriptions.map { it.guid })
+        // No uncategorized subscriptions, no uncategorized section.
+        assertTrue(SubscriptionCategories.group(emptyList(), subs.filter { it.subscription.category != null })
+            .none { it.category == null })
+    }
+
+    @Test
+    fun categories_searchMatchesNameUrlAndCategoryAcrossSections() {
+        val cf = sub("1", "Alpha", category = "Cloudflare Subs", url = "https://example.com/a")
+        val host = sub("2", "Beta", category = "My Host", url = "https://example.org/b")
+        assertTrue(SubscriptionCategories.matches(cf, "cloudflare"))
+        assertTrue(SubscriptionCategories.matches(cf, "alpha example.com"))
+        assertTrue(SubscriptionCategories.matches(host, "MY host"))
+        assertTrue(SubscriptionCategories.matches(host, "  "))
+        assertFalse(SubscriptionCategories.matches(cf, "beta"))
+        assertFalse(SubscriptionCategories.matches(cf, "alpha my"))
+    }
+
+    @Test
+    fun categories_backupRoundtripKeepsAssignmentAndList() {
+        // The backup stores each subscription as its JSON and the category list as a JSON array;
+        // both must come back exactly, and a pre-category backup must still read.
+        val item = SubscriptionItem(remarks = "Alpha", url = "https://example.com", category = "Cloudflare Subs")
+        val restored = JsonUtil.fromJsonSafe(JsonUtil.toJson(item), SubscriptionItem::class.java)
+        assertEquals("Cloudflare Subs", restored?.category)
+        assertEquals("Alpha", restored?.remarks)
+
+        val old = JsonUtil.fromJsonSafe(
+            """{"remarks":"Old","url":"https://example.com","enabled":true}""",
+            SubscriptionItem::class.java
+        )
+        assertNull(old?.category)
+
+        val categories = listOf("Cloudflare Subs", "My Host")
+        assertEquals(categories, SubscriptionCategories.parse(SubscriptionCategories.serialize(categories)))
+        assertEquals(emptyList<String>(), SubscriptionCategories.parse(null))
+        assertEquals(emptyList<String>(), SubscriptionCategories.parse("not json"))
+        assertEquals(listOf("Mine"), SubscriptionCategories.parse("""[" Mine ","mine",""]"""))
     }
 }

@@ -12,6 +12,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -951,6 +952,136 @@ object MmkvManager {
         }
         true
     }
+
+    //region Subscription categories (SaeidNG, see SubscriptionCategories)
+
+    /**
+     * SaeidNG: the categories the user created, in creation order, as stored in settings storage. The first read
+     * seeds the presets once (see [SubscriptionCategories.seed]) and remembers that it did, in the same storage,
+     * so backup/restore carries the seeded state and a deleted preset never comes back.
+     */
+    fun decodeSubscriptionCategories(): List<String> {
+        val stored = SubscriptionCategories.parse(decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_CATEGORIES))
+        if (decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, false)) return stored
+        val seeded = SubscriptionCategories.seed(stored, seeded = false)
+        if (seeded != stored) encodeSubscriptionCategories(seeded)
+        if (!encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, true)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories seeded mark")
+        }
+        return seeded
+    }
+
+    /**
+     * SaeidNG: stores [categories] as the created categories; whether the storage took it, a refusal logged.
+     * Called under the profile index lock.
+     */
+    private fun encodeSubscriptionCategories(categories: List<String>): Boolean =
+        encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORIES, SubscriptionCategories.serialize(categories)).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories")
+        }
+
+    /**
+     * SaeidNG: rewrites every stored subscription whose category [matches], setting its category to [category]
+     * (null = uncategorized), on it as stored then, under the profile index lock. All or nothing: a refused write
+     * puts the ones already rewritten back as they were stored, which, refused too, is logged. The keys rewritten,
+     * or null when the storage refused it. A payload that cannot be read is left as it is.
+     */
+    private fun rewriteSubscriptionCategories(matches: (String?) -> Boolean, category: String?): List<String>? {
+        val rewritten = mutableListOf<Pair<String, String>>()
+        for (subId in decodeSubsList()) {
+            val json = subStorage.decodeString(subId) ?: continue
+            val item = JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java) ?: continue
+            if (!matches(SubscriptionCategories.normalize(item.category))) continue
+            item.category = category
+            if (!subStorage.encode(subId, JsonUtil.toJson(item))) {
+                LogUtil.e(TAG, "MmkvManager: the storage refused subscription $subId with its category changed")
+                for ((id, previous) in rewritten) {
+                    if (!subStorage.encode(id, previous)) {
+                        LogUtil.e(TAG, "MmkvManager: the storage refused subscription $id back as it was stored")
+                    }
+                }
+                return null
+            }
+            rewritten += subId to json
+        }
+        return rewritten.map { it.first }
+    }
+
+    /** SaeidNG: puts exactly the subscriptions [subIds] names back into [category], as stored then; a refusal is logged. */
+    private fun restoreSubscriptionCategories(subIds: List<String>, category: String?) {
+        for (subId in subIds) {
+            val json = subStorage.decodeString(subId) ?: continue
+            val item = JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java) ?: continue
+            item.category = category
+            if (!subStorage.encode(subId, JsonUtil.toJson(item))) {
+                LogUtil.e(TAG, "MmkvManager: the storage refused subscription $subId with its category restored")
+            }
+        }
+    }
+
+    /**
+     * SaeidNG: puts the subscription [subId] names into [category] (null or blank = uncategorized), as stored then,
+     * creating the category first when it is new; nothing when the subscription is gone. False, with nothing
+     * written, when the storage refused it.
+     */
+    fun trySetSubscriptionCategory(subId: String, category: String?): Boolean = withProfileIndexLock {
+        val normalized = SubscriptionCategories.normalize(category)
+        val categories = decodeSubscriptionCategories()
+        val created = normalized != null && !SubscriptionCategories.contains(categories, normalized)
+        if (created && !encodeSubscriptionCategories(categories + normalized)) return@withProfileIndexLock false
+        // The spelling already created wins over a differently cased one.
+        val stored = normalized?.let { name -> categories.firstOrNull { it.equals(name, ignoreCase = true) } ?: name }
+        val taken = changeStoredSubscription(subId, "with its category", newIfUnreadable = true) { item ->
+            (item.category != stored).also { changed -> if (changed) item.category = stored }
+        } ?: true
+        if (!taken && created && !encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
+        taken
+    }
+
+    /** SaeidNG: creates the category [name] names, empty; one already there (ignoring case) is left as it is. */
+    fun tryCreateSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
+        val categories = decodeSubscriptionCategories()
+        val added = SubscriptionCategories.add(categories, name)
+        added == categories || encodeSubscriptionCategories(added)
+    }
+
+    /**
+     * SaeidNG: renames the category [old] to [new] everywhere: the created list keeps its place, and every
+     * subscription in it follows. A blank [new], or one another category already has, changes nothing. False,
+     * with nothing written, when the storage refused it.
+     */
+    fun tryRenameSubscriptionCategory(old: String, new: String): Boolean = withProfileIndexLock {
+        val normalized = SubscriptionCategories.normalize(new) ?: return@withProfileIndexLock true
+        val categories = decodeSubscriptionCategories()
+        val renamed = SubscriptionCategories.rename(categories, old, normalized)
+        // Refused only when another created category already has the new name; a category found only on
+        // subscriptions (as a restored backup could hold) renames on them and joins the created list.
+        if (renamed == categories && normalized != old &&
+            SubscriptionCategories.contains(categories, normalized)
+        ) return@withProfileIndexLock true
+        val stored = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
+        val rewritten = rewriteSubscriptionCategories({ it == old }, normalized) ?: return@withProfileIndexLock false
+        if (encodeSubscriptionCategories(stored)) return@withProfileIndexLock true
+        // The list refused the new name: the subscriptions go back to the old one.
+        restoreSubscriptionCategories(rewritten, old)
+        false
+    }
+
+    /**
+     * SaeidNG: deletes the category [name]: it leaves the created list and its subscriptions become
+     * uncategorized — no subscription is deleted. False, with nothing written, when the storage refused it.
+     */
+    fun tryDeleteSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
+        val categories = decodeSubscriptionCategories()
+        val rewritten = rewriteSubscriptionCategories({ it == name }, null) ?: return@withProfileIndexLock false
+        if (encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) return@withProfileIndexLock true
+        restoreSubscriptionCategories(rewritten, name)
+        false
+    }
+
+    //endregion
 
     /**
      * Decodes the subscription.
