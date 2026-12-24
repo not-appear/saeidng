@@ -4,8 +4,6 @@ import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
-import javax.crypto.CipherOutputStream
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -85,8 +83,14 @@ object BackupCrypto {
         cipher.updateAAD(header)
         dest.outputStream().buffered().use { out ->
             out.write(header)
-            CipherOutputStream(out, cipher).use { encrypted ->
-                plain.inputStream().buffered().use { input -> input.copyTo(encrypted) }
+            plain.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    cipher.update(buffer, 0, read)?.let { out.write(it) }
+                }
+                out.write(cipher.doFinal())
             }
         }
     }
@@ -108,8 +112,17 @@ object BackupCrypto {
                     GCMParameterSpec(GCM_TAG_BITS, header.nonce)
                 )
                 cipher.updateAAD(header.bytes)
-                CipherInputStream(input, cipher).use { decrypted ->
-                    dest.outputStream().buffered().use { out -> decrypted.copyTo(out) }
+                // Manual update/doFinal, not CipherInputStream: the latter
+                // can swallow the GCM tag failure and yield truncated
+                // plaintext instead of throwing on a wrong password.
+                dest.outputStream().buffered().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        cipher.update(buffer, 0, read)?.let { out.write(it) }
+                    }
+                    out.write(cipher.doFinal())
                 }
             }
         } catch (e: Exception) {
