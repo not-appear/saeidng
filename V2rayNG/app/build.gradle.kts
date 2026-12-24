@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 784
-        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); category/subscription reordering added.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.6"
+        versionCode = 785
+        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); Favorites star beside search added.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.7"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

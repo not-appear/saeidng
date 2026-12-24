@@ -192,6 +192,19 @@ class MainViewModel(
     private var favoriteGuidSet: Set<String> = emptySet()
     private val favoriteToggleMutex = Mutex()
 
+    /**
+     * SaeidNG: the last non-Favorites group on screen, where the star beside
+     * search returns to from Favorites, see [toggleFavoritesView]. Kept in
+     * the saved state so it survives process death while Favorites is the
+     * persisted selected group; null when none was visited yet. The "All"
+     * group's id is the empty string, so null and "" are different answers.
+     */
+    private var groupBeforeFavorites: String?
+        get() = savedStateHandle[GROUP_BEFORE_FAVORITES_KEY]
+        set(value) {
+            savedStateHandle[GROUP_BEFORE_FAVORITES_KEY] = value
+        }
+
     private var setupGroupJob: Job? = null
     private var preloadJob: Job? = null
     private var selectedGroupLoadJob: Job? = null
@@ -448,6 +461,7 @@ class MainViewModel(
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
             is MainAction.ToggleFavorite -> toggleFavorite(action.guid)
+            MainAction.ToggleFavoritesView -> toggleFavoritesView()
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
             is MainAction.MoveServer -> moveServer(action.groupId, action.fromGuid, action.toGuid)
             is MainAction.Search -> filterConfig(action.query)
@@ -826,6 +840,11 @@ class MainViewModel(
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)
+                // SaeidNG: the real group on screen is where the star beside
+                // search returns to, even if Favorites is reached by swipe.
+                if (selectedGroup != AppConfig.FAVORITES_GROUP_ID) {
+                    groupBeforeFavorites = selectedGroup
+                }
                 val validIds = groups.mapTo(HashSet()) { it.id }
                 groupUiFlows.keys.removeAll { it !in validIds }
                 groupServerFlows.keys.removeAll { it !in validIds }
@@ -1132,6 +1151,12 @@ class MainViewModel(
 
     fun subscriptionIdChanged(id: String) {
         if (_uiState.value.groups.none { it.id == id }) return
+        // SaeidNG: wherever a real group lands on screen — tab tap, pager
+        // swipe, or the star's return — it is where the star beside search
+        // comes back to from Favorites, see toggleFavoritesView.
+        if (id != AppConfig.FAVORITES_GROUP_ID) {
+            groupBeforeFavorites = id
+        }
         mutableServerGroupState(id)
         if (uiState.value.selectedGroupId != id) {
             setSelectedSubscriptionId(id)
@@ -1146,6 +1171,37 @@ class MainViewModel(
             } catch (error: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to load selected group: $id", error)
             }
+        }
+    }
+
+    /**
+     * SaeidNG: the star beside search. From any group it goes to the
+     * Favorites view — the Favorites tab itself stands at one end of ~190
+     * subscription tabs, far from wherever the pager is — remembering the
+     * group on screen; from Favorites (however it was reached: star, tab,
+     * or swipe) it returns to the last real group on screen. That group may
+     * be gone by then (deleted, or its category hidden), so it is checked
+     * against the tabs as they now stand and the first real group takes its
+     * place; with no real group at all the star stays in Favorites, whose
+     * empty state is still reachable this way.
+     */
+    fun toggleFavoritesView() {
+        val state = uiState.value
+        if (state.groups.none { it.id == AppConfig.FAVORITES_GROUP_ID }) return
+        if (state.selectedGroupId != AppConfig.FAVORITES_GROUP_ID) {
+            if (state.groups.any { it.id == state.selectedGroupId }) {
+                groupBeforeFavorites = state.selectedGroupId
+            }
+            subscriptionIdChanged(AppConfig.FAVORITES_GROUP_ID)
+        } else {
+            val target = groupBeforeFavorites
+                ?.takeIf { previous ->
+                    previous != AppConfig.FAVORITES_GROUP_ID &&
+                        state.groups.any { it.id == previous }
+                }
+                ?: state.groups.firstOrNull { it.id != AppConfig.FAVORITES_GROUP_ID }?.id
+                ?: return
+            subscriptionIdChanged(target)
         }
     }
 
@@ -1815,6 +1871,15 @@ class MainViewModel(
                 return@launch
             }
             updateGroupUi(groupId, loadGroup(groupId))
+            // SaeidNG: a jump to a real group is where the star beside search
+            // returns to; a jump into Favorites keeps the group it came from.
+            if (groupId != AppConfig.FAVORITES_GROUP_ID) {
+                groupBeforeFavorites = groupId
+            } else if (_uiState.value.selectedGroupId != AppConfig.FAVORITES_GROUP_ID &&
+                _uiState.value.groups.any { it.id == _uiState.value.selectedGroupId }
+            ) {
+                groupBeforeFavorites = _uiState.value.selectedGroupId
+            }
             if (_uiState.value.selectedGroupId != groupId) {
                 setSelectedSubscriptionId(groupId)
             }
@@ -1984,6 +2049,7 @@ class MainViewModel(
 
     companion object {
         private const val SEARCH_QUERY_KEY = "main_search_query"
+        private const val GROUP_BEFORE_FAVORITES_KEY = "main_group_before_favorites"
         private const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
 
         /**

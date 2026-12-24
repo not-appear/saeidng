@@ -65,6 +65,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.ui.mobile.compose.FavoritesViewButton
 import com.v2ray.ang.ui.mobile.compose.IosConnectBar
 import com.v2ray.ang.ui.mobile.compose.IosSegmentedControl
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -99,6 +100,9 @@ fun IosMainScreen(
     displayText: String,
     selectedServerDelayMillis: Long,
     favoriteCount: Int,
+    // SaeidNG: the star beside search, see FavoritesViewButton.
+    isFavoritesActive: Boolean,
+    onFavoritesClick: () -> Unit,
     isLoading: Boolean,
     pagerState: PagerState,
     onAction: (MainAction) -> Unit,
@@ -129,6 +133,9 @@ fun IosMainScreen(
                 onSearchToggle = onSearchToggle,
                 onMenuClick = onMenuClick,
                 onDonateClick = onDonateClick,
+                isFavoritesActive = isFavoritesActive,
+                favoriteCount = favoriteCount,
+                onFavoritesClick = onFavoritesClick,
                 onAction = onAction,
                 onMoreMenuAction = onMoreMenuAction
             )
@@ -237,6 +244,9 @@ private fun IosMainTopBar(
     onSearchToggle: (Boolean) -> Unit,
     onMenuClick: () -> Unit,
     onDonateClick: () -> Unit,
+    isFavoritesActive: Boolean,
+    favoriteCount: Int,
+    onFavoritesClick: () -> Unit,
     onAction: (MainAction) -> Unit,
     onMoreMenuAction: (MainMoreMenuAction) -> Unit
 ) {
@@ -284,6 +294,13 @@ private fun IosMainTopBar(
                     )
                 }
             }
+            // SaeidNG: the star stands beside search (and stays while the
+            // search field is open below, so Favorites is one tap away).
+            FavoritesViewButton(
+                isActive = isFavoritesActive,
+                favoriteCount = favoriteCount,
+                onClick = onFavoritesClick
+            )
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                 IconButton(onClick = { showImportMenu = true }) {
                     Icon(
