@@ -39,6 +39,21 @@ interface MainDataSource : Closeable {
 
     /** SaeidNG: stable tab count without loading the group's page; see GroupMapItem.serverCount. */
     fun getServerCount(groupId: String): Int = 0
+
+    /** SaeidNG: the Favorites tab's name, as the app's language has it. */
+    fun getFavoritesGroupName(): String = "Favorites"
+
+    /** SaeidNG: the favorite configs' guids in starred order, re-matched after an update; see Favorites. */
+    fun getFavoriteGuids(): List<String> = emptyList()
+
+    /** SaeidNG: stars or unstars the config [guid] names; false when the storage refused it. */
+    fun setFavorite(guid: String, favorite: Boolean): Boolean = false
+
+    /** SaeidNG: unstars every favorite, configs untouched; how many entries went. */
+    fun clearFavorites(): Int = 0
+
+    /** SaeidNG: orders the favorites by measured delay, fastest first. */
+    fun sortFavoritesByTestResults() = Unit
     fun decodeServerConfig(guid: String): ProfileItem?
     fun decodeAffiliationInfo(guid: String): ServerAffiliationInfo?
 

@@ -183,6 +183,15 @@ class MainViewModel(
     /** SaeidNG: the background fill of a group shown from its first page, see [ensureGroupFill]. */
     private val groupFillJobs = ConcurrentHashMap<String, Job>()
 
+    /**
+     * SaeidNG: the favorite guids as last read, for the star on each row as
+     * rows are built on background dispatchers; [MainUiState.favoriteGuids]
+     * is the same list for the UI. Kept in step in setupGroupTab/toggleFavorite.
+     */
+    @Volatile
+    private var favoriteGuidSet: Set<String> = emptySet()
+    private val favoriteToggleMutex = Mutex()
+
     private var setupGroupJob: Job? = null
     private var preloadJob: Job? = null
     private var selectedGroupLoadJob: Job? = null
@@ -334,18 +343,25 @@ class MainViewModel(
         val updates = cacheMutex.withLock {
             val drained = pendingTestResults.toMap()
             pendingTestResults.clear()
-            groupDataCache[request.groupId]?.let { cached ->
-                groupDataCache[request.groupId] = applyTestDelayResults(cached, drained)
+            // SaeidNG: a config can be on screen in its own group, "All", and
+            // Favorites at once; every cached copy takes the result, not only
+            // the group the test was started from.
+            groupDataCache.keys.forEach { groupId ->
+                groupDataCache[groupId]?.let { cached ->
+                    groupDataCache[groupId] = applyTestDelayResults(cached, drained)
+                }
             }
             drained
         }
         if (updates.isEmpty()) return
         if (testRequests.bulk?.id != request.id) return
-        mutableServerGroupState(request.groupId).update { current ->
-            current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
-            )
+        groupUiFlows.values.forEach { flow ->
+            flow.update { current ->
+                current.copy(
+                    servers = applyTestDelayResults(current.servers, updates),
+                    rows = applyTestDelayResultsToRows(current.rows, updates),
+                )
+            }
         }
     }
 
@@ -423,10 +439,15 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
-            MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(uiState.value.selectedGroupId.ifEmpty { null })
+            // SaeidNG: Favorites is no subscription to update; like "All", it updates them all.
+            MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(
+                uiState.value.selectedGroupId
+                    .takeIf { it.isNotEmpty() && it != AppConfig.FAVORITES_GROUP_ID }
+            )
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
+            is MainAction.ToggleFavorite -> toggleFavorite(action.guid)
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
             is MainAction.MoveServer -> moveServer(action.groupId, action.fromGuid, action.toGuid)
             is MainAction.Search -> filterConfig(action.query)
@@ -712,7 +733,9 @@ class MainViewModel(
     }
 
     private fun buildServerRows(groupId: String, servers: List<ServersCache>): List<ServerRowUiModel> {
-        val subscriptionRemarks = if (groupId.isEmpty()) {
+        // SaeidNG: "All" and Favorites mix subscriptions, so their rows name
+        // the subscription (badge) each config belongs to.
+        val subscriptionRemarks = if (groupId.isEmpty() || groupId == AppConfig.FAVORITES_GROUP_ID) {
             servers.asSequence()
                 .map { it.profile.subscriptionId }
                 .filter { it.isNotEmpty() }
@@ -728,6 +751,7 @@ class MainViewModel(
                 server = server,
                 subscriptionRemarks = subscriptionRemarks[server.profile.subscriptionId].orEmpty(),
                 aetherProtocolLabel = aetherProtocolLabel,
+                isFavorite = server.guid in favoriteGuidSet,
             )
         }
     }
@@ -737,7 +761,10 @@ class MainViewModel(
         val resolved = when {
             groups.isEmpty() -> ""
             groups.any { it.id == current } -> current
-            else -> groups.first().id
+            // SaeidNG: Favorites stands first but is not where a fresh or
+            // invalid selection lands; the first real group is, as before.
+            else -> groups.firstOrNull { it.id != AppConfig.FAVORITES_GROUP_ID }?.id
+                ?: groups.first().id
         }
         if (resolved != current) {
             setSelectedSubscriptionId(resolved)
@@ -775,7 +802,20 @@ class MainViewModel(
                 // SaeidNG: subscriptions in a hidden category get no top tab; they stay in
                 // the subscription list, and a selected config among them keeps working
                 // (the active-config bar reads its names from storage, see below).
-                val groups = SubscriptionCategories.visibleSubscriptions(
+                // SaeidNG: favorites first, re-matched after any update that
+                // replaced their guids; the virtual Favorites tab stands at
+                // the top alongside the groups, even while still empty, so
+                // starring a config has a visible home. Its count is the
+                // resolved favorites only.
+                val favoriteGuids = dataSource.getFavoriteGuids()
+                favoriteGuidSet = favoriteGuids.toSet()
+                val groups = listOf(
+                    GroupMapItem(
+                        id = AppConfig.FAVORITES_GROUP_ID,
+                        remarks = dataSource.getFavoritesGroupName(),
+                        serverCount = favoriteGuids.size,
+                    )
+                ) + SubscriptionCategories.visibleSubscriptions(
                     getSubscriptions(),
                     dataSource.getHiddenSubscriptionCategories()
                 ).map {
@@ -801,6 +841,7 @@ class MainViewModel(
                         selectedGuid = selectedGuid,
                         selectedServerRemarks = serverRemarks,
                         selectedSubscriptionRemarks = subscriptionRemarks,
+                        favoriteGuids = favoriteGuids,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
@@ -875,8 +916,13 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
+                    // SaeidNG: importing while Favorites is on screen goes to
+                    // the default group, as from "All"; Favorites holds no
+                    // configs of its own to import into.
+                    val targetGroupId = uiState.value.selectedGroupId
+                        .takeIf { it != AppConfig.FAVORITES_GROUP_ID }.orEmpty()
                     val (count, countSub) = importBatchConfigFromText(
-                        configText, uiState.value.selectedGroupId, true
+                        configText, targetGroupId, true
                     )
                     when {
                         count > 0 -> {
@@ -945,7 +991,12 @@ class MainViewModel(
                     // SaeidNG: waits for the group's background fill, so every server is removed, not only the first page.
                     awaitGroupFullyLoaded(uiState.value.selectedGroupId)
                     val count =
-                        if (uiState.value.selectedGroupId.isEmpty() && uiState.value.searchQuery.isEmpty()) {
+                        if (uiState.value.selectedGroupId == AppConfig.FAVORITES_GROUP_ID) {
+                            // SaeidNG: "delete all" in the virtual Favorites
+                            // group unstars everything; the configs stay in
+                            // their own groups.
+                            dataSource.clearFavorites()
+                        } else if (uiState.value.selectedGroupId.isEmpty() && uiState.value.searchQuery.isEmpty()) {
                             removeAllServer()
                         } else {
                             // PattNG: what the storage removed, a profile it refused to remove staying.
@@ -972,9 +1023,17 @@ class MainViewModel(
                 try {
                     // SaeidNG: waits for the group's background fill, so duplicates are found in every server.
                     awaitGroupFullyLoaded(uiState.value.selectedGroupId)
+                    // SaeidNG: Favorites holds each config once by guid; its
+                    // duplicates are the original groups' to delete, not this
+                    // virtual view's.
+                    val servers = if (uiState.value.selectedGroupId == AppConfig.FAVORITES_GROUP_ID) {
+                        emptyList()
+                    } else {
+                        currentServers()
+                    }
                     val seen = HashSet<ProfileItem>()
                     val duplicates = ArrayList<String>()
-                    currentServers().forEach { server ->
+                    servers.forEach { server ->
                         val profile = server.profile
                         if (!profile.configType.isComplexType()) {
                             val identity = profile.duplicateIdentity()
@@ -1018,6 +1077,9 @@ class MainViewModel(
     }
 
     private fun removeInvalidServerInternal(): Int {
+        // SaeidNG: as with duplicates, the virtual Favorites view deletes no
+        // underlying config in bulk.
+        if (uiState.value.selectedGroupId == AppConfig.FAVORITES_GROUP_ID) return 0
         val visibleServersOnly =
             uiState.value.selectedGroupId.isNotEmpty() || uiState.value.searchQuery.isNotBlank()
         return if (visibleServersOnly) {
@@ -1054,6 +1116,12 @@ class MainViewModel(
     }
 
     private fun sortByTestResultsInternal() {
+        // SaeidNG: in Favorites the starred order itself is sorted by delay;
+        // no subscription list moves.
+        if (uiState.value.selectedGroupId == AppConfig.FAVORITES_GROUP_ID) {
+            dataSource.sortFavoritesByTestResults()
+            return
+        }
         val subs = if (uiState.value.selectedGroupId.isEmpty()) {
             getSubsList()
         } else {
@@ -1159,6 +1227,55 @@ class MainViewModel(
     }
 
     /**
+     * SaeidNG: stars the config [guid] names, or unstars it. The config does
+     * not move; it also appears in (or leaves) the virtual Favorites group.
+     * Every loaded group's row star follows at once, the Favorites tab count
+     * and list are refreshed, and a refusal is told with the list unchanged.
+     */
+    fun toggleFavorite(guid: String) {
+        viewModelScope.launch(ioDispatcher) {
+            favoriteToggleMutex.withLock {
+                val favorite = guid !in favoriteGuidSet
+                if (!dataSource.setFavorite(guid, favorite)) {
+                    toastError(R.string.toast_failure)
+                    return@withLock
+                }
+                val favoriteGuids = dataSource.getFavoriteGuids()
+                favoriteGuidSet = favoriteGuids.toSet()
+                _uiState.update { state ->
+                    state.copy(
+                        favoriteGuids = favoriteGuids,
+                        groups = state.groups.map { group ->
+                            if (group.id == AppConfig.FAVORITES_GROUP_ID) {
+                                group.copy(serverCount = favoriteGuids.size)
+                            } else {
+                                group
+                            }
+                        },
+                    )
+                }
+                groupUiFlows.values.forEach { flow ->
+                    flow.update { current ->
+                        current.copy(
+                            rows = current.rows.map { row ->
+                                if (row.guid == guid && row.isFavorite != favorite) {
+                                    row.copy(isFavorite = favorite)
+                                } else {
+                                    row
+                                }
+                            }
+                        )
+                    }
+                }
+                updateGroupUi(
+                    AppConfig.FAVORITES_GROUP_ID,
+                    loadGroup(AppConfig.FAVORITES_GROUP_ID, forceRefresh = true)
+                )
+            }
+        }
+    }
+
+    /**
      * Shows the profile [fromGuid] names where the one [toGuid] names stands, and stores it there; the job storing it,
      * null when nothing moved. PattNG: by the two guids, see [storeMove], even when the screen closes right after. A
      * move the storage refused is told, see [MainUiState.moveRefusal], once, when the group's last move asked for is
@@ -1166,7 +1283,9 @@ class MainViewModel(
      * refused one. Not in the list of every group, [groupId] empty, which is no stored list.
      */
     fun moveServer(groupId: String, fromGuid: String, toGuid: String): Job? {
-        if (groupId.isEmpty()) return null
+        // SaeidNG: "All" and Favorites are virtual views with no stored list
+        // to reorder; favorites order by starred order / sort-by-delay.
+        if (groupId.isEmpty() || groupId == AppConfig.FAVORITES_GROUP_ID) return null
         synchronized(groupShowLock) {
             val groupState = mutableServerGroupState(groupId).value
             val servers = groupState.servers.toMutableList()
@@ -1282,10 +1401,19 @@ class MainViewModel(
                 )
             }
             val request = testRequests.beginBulk(groupId)
+            // SaeidNG: Favorites has no stored list for the test service to
+            // read by subscription id, so its guids go explicitly and no
+            // subscription is named (its finish-time auto-sort/remove then
+            // touches no list either).
+            val isFavorites = groupId == AppConfig.FAVORITES_GROUP_ID
             val message = TestServiceMessage(
                 key = AppConfig.MSG_MEASURE_CONFIG_START,
-                subscriptionId = groupId,
-                serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
+                subscriptionId = if (isFavorites) "" else groupId,
+                serverGuids = if (isFavorites || uiState.value.searchQuery.isNotEmpty()) {
+                    serverGuids
+                } else {
+                    emptyList()
+                },
                 onlyTcp = onlyTcp
             )
             _uiState.update {
@@ -1430,19 +1558,25 @@ class MainViewModel(
     // request carries the same delay, so storing it again changes nothing.
     private fun recordCurrentServerDelay(delayMillis: Long) {
         val guid = uiState.value.selectedGuid ?: return
-        val groupId = selectedServerGroupId() ?: return
+        if (selectedServerGroupId() == null) return
         val updates = mapOf(guid to delayMillis)
-        mutableServerGroupState(groupId).update { current ->
-            current.copy(
-                servers = applyTestDelayResults(current.servers, updates),
-                rows = applyTestDelayResultsToRows(current.rows, updates),
-            )
+        // SaeidNG: every group showing the config (its own, "All", Favorites)
+        // takes the result, as in flushPendingTestResults.
+        groupUiFlows.values.forEach { flow ->
+            flow.update { current ->
+                current.copy(
+                    servers = applyTestDelayResults(current.servers, updates),
+                    rows = applyTestDelayResultsToRows(current.rows, updates),
+                )
+            }
         }
         viewModelScope.launch(ioDispatcher) {
             dataSource.recordServerTestDelay(guid, delayMillis)
             cacheMutex.withLock {
-                groupDataCache[groupId]?.let { cached ->
-                    groupDataCache[groupId] = applyTestDelayResults(cached, updates)
+                groupDataCache.keys.forEach { groupId ->
+                    groupDataCache[groupId]?.let { cached ->
+                        groupDataCache[groupId] = applyTestDelayResults(cached, updates)
+                    }
                 }
             }
         }
@@ -1510,7 +1644,8 @@ class MainViewModel(
             toast(R.string.smart_select_testing)
             val message = TestServiceMessage(
                 key = AppConfig.MSG_MEASURE_CONFIG_START,
-                subscriptionId = groupId,
+                // SaeidNG: as in testAllRealPing, Favorites names no subscription.
+                subscriptionId = if (groupId == AppConfig.FAVORITES_GROUP_ID) "" else groupId,
                 serverGuids = guids
             )
             bulkTestJob = viewModelScope.launch {
@@ -1667,6 +1802,9 @@ class MainViewModel(
             val selected = getSelectServer() ?: return@launch
             val profile = decodeServerConfig(selected) ?: return@launch
             val groupId = locateProfileGroupId(profile.subscriptionId, uiState.value.groups)
+                // SaeidNG: its own tab is hidden, but a starred config can
+                // still be jumped to in Favorites.
+                ?: AppConfig.FAVORITES_GROUP_ID.takeIf { selected in favoriteGuidSet }
             if (groupId == null) {
                 // SaeidNG: no tab to jump to when its category is hidden; say so instead
                 // of silently doing nothing. The config itself keeps working.
