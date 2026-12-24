@@ -1,8 +1,11 @@
 package com.v2ray.ang.handler
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.enums.EConfigType
 
@@ -648,5 +651,116 @@ object LegacyOutboundFlattener {
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
             if (encryption.isNullOrEmpty()) settings.addProperty("encryption", "none")
         }
+    }
+}
+
+/**
+ * SaeidNG: subscription categories — groups the user names himself (for
+ * example by where the subscriptions come from) to keep a long subscription
+ * list readable. A subscription carries its category name in
+ * [com.v2ray.ang.dto.entities.SubscriptionItem.category] (null =
+ * uncategorized), so the assignment rides along in the subscription's own
+ * stored JSON: subscription updates, which only rewrite the update time and
+ * usage on the stored item, and backup/restore, which copies the whole MMKV
+ * stores, both keep it. The list of created categories (including empty
+ * ones) is kept separately as a JSON array of names in creation order under
+ * [AppConfig.PREF_SUBSCRIPTION_CATEGORIES] in settings storage, which
+ * backup/restore carries too. Deleting a category only clears the name off
+ * its subscriptions; it never deletes a subscription.
+ */
+object SubscriptionCategories {
+
+    /** The categories seeded once, at his request, for him to rename or delete; see [seed]. */
+    val PRESETS = listOf("Cloudflare Subs", "My Host", "Free Subs", "Suspended CF Subs")
+
+    /**
+     * What the created list becomes the first time it is read ([seeded] false):
+     * [PRESETS] when nothing is stored yet, else what is stored (as a backup
+     * written by a script could hold) — the presets are never added twice, and
+     * once seeded, deleting one does not bring it back.
+     */
+    fun seed(categories: List<String>, seeded: Boolean): List<String> =
+        if (seeded || categories.isNotEmpty()) categories else PRESETS
+
+    /** One section of the grouped list: a category (null = uncategorized) and its subscriptions, in list order. */
+    data class Section(val category: String?, val subscriptions: List<SubscriptionCache>)
+
+    /** The category name as stored: trimmed, inner whitespace collapsed; null when nothing is left. */
+    fun normalize(name: String?): String? =
+        name?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }
+
+    /** Whether [categories] already holds [name], ignoring case, so "CF Subs" and "cf subs" cannot both exist. */
+    fun contains(categories: List<String>, name: String): Boolean =
+        categories.any { it.equals(name, ignoreCase = true) }
+
+    /**
+     * [categories] with [name] added at the end; unchanged when the name is
+     * blank or already there (ignoring case — the existing spelling wins).
+     */
+    fun add(categories: List<String>, name: String?): List<String> {
+        val normalized = normalize(name) ?: return categories
+        return if (contains(categories, normalized)) categories else categories + normalized
+    }
+
+    /**
+     * [categories] with [old] renamed to [new], keeping its place; unchanged
+     * when [new] is blank or another category already has that name
+     * (ignoring case). Renaming to the same name in another case is allowed.
+     */
+    fun rename(categories: List<String>, old: String, new: String?): List<String> {
+        val normalized = normalize(new) ?: return categories
+        if (categories.any { it != old && it.equals(normalized, ignoreCase = true) }) return categories
+        return categories.map { if (it == old) normalized else it }
+    }
+
+    /** [categories] without [name]. Its subscriptions become uncategorized; they are not deleted. */
+    fun remove(categories: List<String>, name: String): List<String> = categories - name
+
+    /** The stored form: a JSON array of the names, in order. */
+    fun serialize(categories: List<String>): String =
+        JsonArray().apply { categories.forEach { add(it) } }.toString()
+
+    /** The categories [stored] holds; empty for unset or unreadable stored text, blanks and duplicates dropped. */
+    fun parse(stored: String?): List<String> {
+        if (stored.isNullOrBlank()) return emptyList()
+        val array = runCatching { JsonParser.parseString(stored) }.getOrNull()
+            ?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        val names = mutableListOf<String>()
+        for (elem in array) {
+            val name = normalize(elem.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString)
+            if (name != null && !contains(names, name)) names += name
+        }
+        return names
+    }
+
+    /**
+     * The subscriptions grouped for the list: one section per category in
+     * [categories] order (empty categories included, so a just-created one is
+     * visible), then any category found on a subscription but missing from
+     * [categories] (as a restored backup could hold), then the uncategorized
+     * subscriptions last — that section only when it has any. Subscriptions
+     * keep their list order inside a section.
+     */
+    fun group(categories: List<String>, subscriptions: List<SubscriptionCache>): List<Section> {
+        val byCategory = subscriptions.groupBy { normalize(it.subscription.category) }
+        val sections = categories.map { Section(it, byCategory[it].orEmpty()) }.toMutableList()
+        for ((category, subs) in byCategory) {
+            if (category != null && category !in categories) sections += Section(category, subs)
+        }
+        byCategory[null]?.let { if (it.isNotEmpty()) sections += Section(null, it) }
+        return sections
+    }
+
+    /**
+     * Whether [subscription] matches the list search [query]: every word of
+     * the query must appear in its name, URL, or category, ignoring case, so
+     * searching works across all categories. A blank query matches all.
+     */
+    fun matches(subscription: SubscriptionCache, query: String): Boolean {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return true
+        val item = subscription.subscription
+        val haystack = "${item.remarks}\n${item.url}\n${item.category.orEmpty()}".lowercase()
+        return words.all { it in haystack }
     }
 }

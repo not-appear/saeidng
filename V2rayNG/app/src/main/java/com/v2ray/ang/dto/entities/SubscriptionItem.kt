@@ -17,5 +17,7 @@ data class SubscriptionItem(
     var overrideAddress: String? = null,
     var overridePort: Int? = null,
     var usageInfo: SubscriptionUsageInfo? = null,
+    /** SaeidNG: the user-named category this subscription is grouped under; null = uncategorized. See SubscriptionCategories. */
+    var category: String? = null,
 )
 

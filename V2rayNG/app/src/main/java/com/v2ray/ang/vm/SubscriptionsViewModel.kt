@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,10 @@ class SubscriptionsViewModel(
 
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
+
+    /** SaeidNG: the categories the user created, in creation order, read with the subscriptions, see [reload]. */
+    private val _categoriesFlow = MutableStateFlow<List<String>>(emptyList())
+    val categoriesFlow: StateFlow<List<String>> = _categoriesFlow.asStateFlow()
 
     /** PattNG: whether a delete is confirmed first, as the settings have it, read with the subscriptions, see [reload]. */
     private val _confirmRemove = MutableStateFlow(false)
@@ -94,13 +99,14 @@ class SubscriptionsViewModel(
         reloadJob?.cancel()
         var asked = changes
         return viewModelScope.launch {
-            var read = storage.withLock { source.loadSubscriptions() to source.confirmsRemove() }
+            var read = storage.withLock { Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) }
             // The writes of the changes asked for meanwhile wait for the storage, and have it before the next reading.
             while (changes != asked) {
                 asked = changes
-                read = storage.withLock { source.loadSubscriptions() to source.confirmsRemove() }
+                read = storage.withLock { Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) }
             }
-            val (loaded, confirm) = read
+            val (loaded, confirm, categories) = read
+            _categoriesFlow.value = categories
             _confirmRemove.value = confirm
             subscriptions.clear()
             subscriptions.addAll(loaded)
@@ -140,6 +146,68 @@ class SubscriptionsViewModel(
         subscriptions[index] = shown.copy(subscription = shown.subscription.copy(enabled = enabled))
         _subsFlow.value = subscriptions.toList()
         store(changesGroups = false) { source.setSubscriptionEnabled(subId, enabled) }
+    }
+
+    /**
+     * SaeidNG: puts the subscription [subId] names into [category] (null = uncategorized), shown at once and
+     * stored so, creating the category when it is new. A change the storage refused is told, see [refused].
+     */
+    fun setCategory(subId: String, category: String?) {
+        val index = subscriptions.indexOfFirst { it.guid == subId }
+        if (index < 0) return
+        val normalized = SubscriptionCategories.normalize(category)
+        val shown = subscriptions[index]
+        if (shown.subscription.category == normalized) return
+        changes++
+        _categoriesFlow.value = SubscriptionCategories.add(_categoriesFlow.value, normalized)
+        val stored = normalized?.let { name ->
+            _categoriesFlow.value.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
+        }
+        subscriptions[index] = shown.copy(subscription = shown.subscription.copy(category = stored))
+        _subsFlow.value = subscriptions.toList()
+        store(changesGroups = false) { source.setSubscriptionCategory(subId, stored) }
+    }
+
+    /** SaeidNG: creates the empty category [name] names, shown at once and stored so. */
+    fun createCategory(name: String) {
+        val normalized = SubscriptionCategories.normalize(name) ?: return
+        if (SubscriptionCategories.contains(_categoriesFlow.value, normalized)) return
+        changes++
+        _categoriesFlow.value = _categoriesFlow.value + normalized
+        store(changesGroups = false) { source.createCategory(normalized) }
+    }
+
+    /** SaeidNG: renames the category [old] to [new], its subscriptions following, shown at once and stored so. */
+    fun renameCategory(old: String, new: String) {
+        val normalized = SubscriptionCategories.normalize(new) ?: return
+        val renamed = SubscriptionCategories.rename(_categoriesFlow.value, old, normalized)
+        // Refused only when another created category already has the new name; a category found only on
+        // subscriptions (as a restored backup could hold) renames on them and joins the created list.
+        if (renamed == _categoriesFlow.value && normalized != old &&
+            SubscriptionCategories.contains(_categoriesFlow.value, normalized)
+        ) return
+        val shown = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
+        changes++
+        _categoriesFlow.value = shown
+        subscriptions.replaceAll {
+            if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = normalized)) else it
+        }
+        _subsFlow.value = subscriptions.toList()
+        store(changesGroups = false) { source.renameCategory(old, normalized) }
+    }
+
+    /**
+     * SaeidNG: deletes the category [name], shown at once and stored so; its subscriptions become uncategorized,
+     * none is deleted.
+     */
+    fun deleteCategory(name: String) {
+        changes++
+        _categoriesFlow.value = SubscriptionCategories.remove(_categoriesFlow.value, name)
+        subscriptions.replaceAll {
+            if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
+        }
+        _subsFlow.value = subscriptions.toList()
+        store(changesGroups = false) { source.deleteCategory(name) }
     }
 
     internal fun shareQRCode(url: String) {
