@@ -179,7 +179,9 @@ class SubscriptionsViewModel(
         }
         subscriptions[index] = shown.copy(subscription = shown.subscription.copy(category = stored))
         _subsFlow.value = subscriptions.toList()
-        store(changesGroups = false) { source.setSubscriptionCategory(subId, stored) }
+        // SaeidNG: the category decides where the subscription's tab stands, so the main
+        // screen is told even when this write lands after the list has closed.
+        store(changesGroups = true) { source.setSubscriptionCategory(subId, stored) }
     }
 
     /** SaeidNG: creates the empty category [name] names, shown at once and stored so. */
@@ -225,7 +227,8 @@ class SubscriptionsViewModel(
             if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
         }
         _subsFlow.value = subscriptions.toList()
-        store(changesGroups = false) { source.deleteCategory(name) }
+        // SaeidNG: its subscriptions become uncategorized, so their tabs move to the end.
+        store(changesGroups = true) { source.deleteCategory(name) }
     }
 
     /**
@@ -240,7 +243,9 @@ class SubscriptionsViewModel(
         if (moved == shown) return
         changes++
         _categoriesFlow.value = moved
-        store(changesGroups = false) { source.saveCategoryOrder(moved) }
+        // SaeidNG: the category order is the top tab order, so the main screen is told
+        // even when this write lands after the list has closed.
+        store(changesGroups = true) { source.saveCategoryOrder(moved) }
     }
 
     /**
@@ -307,6 +312,25 @@ class SubscriptionsViewModel(
         changes++
         _subsFlow.value = subscriptions.toList()
         store(changesGroups = true) { source.moveSubscription(fromId, toId) }
+    }
+
+    /**
+     * SaeidNG: moves the subscription [subId] names to the top ([top] true) or the bottom
+     * of its own category — the first or last place among the subscriptions of that
+     * category in the whole list, not only among the ones a search is showing — shown at
+     * once and stored so, like [moveById]. Already at that end (or alone in its
+     * category): nothing moves, nothing is stored. The uncategorized subscriptions are
+     * their own section, so top/bottom works among them too.
+     */
+    fun moveWithinCategoryToEdge(subId: String, top: Boolean) {
+        val sub = subscriptions.firstOrNull { it.guid == subId } ?: return
+        val category = SubscriptionCategories.normalize(sub.subscription.category)
+        val peers = subscriptions.filter {
+            SubscriptionCategories.normalize(it.subscription.category) == category
+        }
+        val target = if (top) peers.firstOrNull() else peers.lastOrNull()
+        if (target == null || target.guid == subId) return
+        moveById(subId, target.guid)
     }
 
     /** PattNG: the refusal numbered [refusal] is told, see [refused]; a later one stays to be told. */
