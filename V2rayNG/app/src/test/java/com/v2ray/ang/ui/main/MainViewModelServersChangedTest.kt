@@ -64,9 +64,13 @@ class MainViewModelServersChangedTest {
         @Volatile
         var showAllGroup = false
 
-        /** SaeidNG: settable before the ViewModel starts, as a persisted selection. */
+        /**
+         * SaeidNG: the persisted selection, settable before the ViewModel
+         * starts. Not named selectedSubscriptionId: a public property of
+         * that name clashes with the interface's getter/setter on the JVM.
+         */
         @Volatile
-        var selectedSubscriptionId = ""
+        var persistedSelectedGroupId = ""
 
         /** The moves stored, as the group and the two guids. */
         val moves: MutableList<Triple<String, String, String>> = Collections.synchronizedList(mutableListOf())
@@ -92,9 +96,9 @@ class MainViewModelServersChangedTest {
         fun entered(move: Int): CompletableDeferred<Unit> = entered.computeIfAbsent(move) { CompletableDeferred() }
 
         override val mainServiceEvent: Flow<MainServiceEvent> = events.receiveAsFlow()
-        override fun getSelectedSubscriptionId() = selectedSubscriptionId
+        override fun getSelectedSubscriptionId() = persistedSelectedGroupId
         override fun setSelectedSubscriptionId(id: String) {
-            selectedSubscriptionId = id
+            persistedSelectedGroupId = id
         }
 
         // SaeidNG: the selected server, null as upstream has it unless a test sets it.
@@ -753,7 +757,7 @@ class MainViewModelServersChangedTest {
         // previous group no longer stands among the tabs (deleted, or its
         // category hidden): the star returns to the first real group.
         val source = FakeSource()
-        source.selectedSubscriptionId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+        source.persistedSelectedGroupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
         val savedState = SavedStateHandle(
             mapOf<String, Any?>("main_group_before_favorites" to "gone")
         )
