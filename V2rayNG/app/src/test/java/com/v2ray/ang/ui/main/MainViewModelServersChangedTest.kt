@@ -127,17 +127,17 @@ class MainViewModelServersChangedTest {
 
         // SaeidNG: the starred guids, in starred order, as the storage keeps them.
         @Volatile
-        var favoriteGuids: List<String> = emptyList()
-        override fun getFavoriteGuids(): List<String> = favoriteGuids
+        var starredGuids: List<String> = emptyList()
+        override fun getFavoriteGuids(): List<String> = starredGuids
         override fun setFavorite(guid: String, favorite: Boolean): Boolean {
-            favoriteGuids = if (favorite) {
-                if (guid in favoriteGuids) favoriteGuids else favoriteGuids + guid
+            starredGuids = if (favorite) {
+                if (guid in starredGuids) starredGuids else starredGuids + guid
             } else {
-                favoriteGuids - guid
+                starredGuids - guid
             }
             return true
         }
-        override fun clearFavorites(): Int = favoriteGuids.size.also { favoriteGuids = emptyList() }
+        override fun clearFavorites(): Int = starredGuids.size.also { starredGuids = emptyList() }
 
         override fun getServerGuidList(groupId: String): List<String> {
             holdNextListRead?.let { gate ->
@@ -146,7 +146,7 @@ class MainViewModelServersChangedTest {
                 gate.await(5, TimeUnit.SECONDS)
             }
             return if (groupId == com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID) {
-                favoriteGuids
+                starredGuids
             } else {
                 serverGuids
             }
