@@ -114,13 +114,20 @@ class MainViewModel(
 
     // ---------- UI state ----------
     private val _uiState = MutableStateFlow(
-        MainUiState(
-            selectedGroupId = getSelectedSubscriptionId(),
-            selectedGuid = getSelectServer(),
-            confirmRemove = getConfirmRemove(),
-            doubleColumnDisplay = getDoubleColumnDisplay(),
-            searchQuery = savedStateHandle[SEARCH_QUERY_KEY] ?: ""
-        )
+        run {
+            val selectedGuid = getSelectServer()
+            val (serverRemarks, subscriptionRemarks) =
+                selectedServerNames(selectedGuid, emptyList())
+            MainUiState(
+                selectedGroupId = getSelectedSubscriptionId(),
+                selectedGuid = selectedGuid,
+                selectedServerRemarks = serverRemarks,
+                selectedSubscriptionRemarks = subscriptionRemarks,
+                confirmRemove = getConfirmRemove(),
+                doubleColumnDisplay = getDoubleColumnDisplay(),
+                searchQuery = savedStateHandle[SEARCH_QUERY_KEY] ?: ""
+            )
+        }
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
@@ -399,7 +406,12 @@ class MainViewModel(
     fun onAction(action: MainAction) {
         when (action) {
             MainAction.Initialize -> initialize()
-            MainAction.RefreshServiceState -> queryServiceState()
+            // SaeidNG: also re-read the selection, so the active-config bar
+            // follows a selection changed outside this screen (tile, widget).
+            MainAction.RefreshServiceState -> {
+                queryServiceState()
+                refreshSelectedGuid()
+            }
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
@@ -772,11 +784,16 @@ class MainViewModel(
                 groupServerFlows.keys.removeAll { it !in validIds }
                 groupLoadMutexes.keys.removeAll { it !in validIds }
 
+                val selectedGuid = getSelectServer()
+                val (serverRemarks, subscriptionRemarks) =
+                    selectedServerNames(selectedGuid, groups)
                 _uiState.update {
                     it.copy(
                         groups = groups,
                         selectedGroupId = selectedGroup,
-                        selectedGuid = getSelectServer(),
+                        selectedGuid = selectedGuid,
+                        selectedServerRemarks = serverRemarks,
+                        selectedSubscriptionRemarks = subscriptionRemarks,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
@@ -1089,11 +1106,28 @@ class MainViewModel(
 
     fun updateSelectedGuid(guid: String) {
         setSelectServer(guid)
-        _uiState.update { it.copy(selectedGuid = guid) }
+        val (serverRemarks, subscriptionRemarks) =
+            selectedServerNames(guid, uiState.value.groups)
+        _uiState.update {
+            it.copy(
+                selectedGuid = guid,
+                selectedServerRemarks = serverRemarks,
+                selectedSubscriptionRemarks = subscriptionRemarks,
+            )
+        }
     }
 
     fun refreshSelectedGuid() {
-        _uiState.update { it.copy(selectedGuid = getSelectServer()) }
+        val selectedGuid = getSelectServer()
+        val (serverRemarks, subscriptionRemarks) =
+            selectedServerNames(selectedGuid, uiState.value.groups)
+        _uiState.update {
+            it.copy(
+                selectedGuid = selectedGuid,
+                selectedServerRemarks = serverRemarks,
+                selectedSubscriptionRemarks = subscriptionRemarks,
+            )
+        }
     }
 
     fun removeServerAndRefresh(guid: String) {
@@ -1261,6 +1295,26 @@ class MainViewModel(
                 sendMsg2TestService(message, request.id)
             }
         }
+    }
+
+    // SaeidNG: the selected server's name and its subscription's name for the
+    // always-visible active-config bar, resolved from storage so the bar stays
+    // right when the selected server lives in a group other than the one on
+    // screen. Both null when nothing is selected or the profile is gone (e.g. a
+    // subscription update replaced it), so the bar shows its no-selection text
+    // instead of a stale name. The subscription name comes from the loaded
+    // groups when available, else straight from storage (launch, before the
+    // groups load).
+    private fun selectedServerNames(
+        guid: String?,
+        groups: List<GroupMapItem>,
+    ): Pair<String?, String?> {
+        val profile = guid?.let { decodeServerConfig(it) } ?: return null to null
+        val groupId = locateProfileGroupId(profile.subscriptionId, groups)
+        val subscriptionRemarks = groups.firstOrNull { it.id == groupId }?.remarks
+            ?: decodeSubscription(profile.subscriptionId)?.remarks
+        return profile.remarks.takeIf { it.isNotBlank() } to
+            subscriptionRemarks?.takeIf { it.isNotBlank() }
     }
 
     // SaeidNG: the group holding the selected server, which may differ from the group
