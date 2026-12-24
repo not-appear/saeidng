@@ -476,6 +476,8 @@ object MmkvManager {
                 mainStorage.remove(KEY_SELECTED_SERVER)
             }
             removeProfilePayloads(listOf(guid))
+            // SaeidNG: a deleted config leaves Favorites with it.
+            removeFavoriteEntriesLocked { it.guid == guid }
             true
         }
     }
@@ -506,6 +508,8 @@ object MmkvManager {
                 mainStorage.remove(KEY_SELECTED_SERVER)
             }
             removeProfilePayloads(removed)
+            // SaeidNG: deleted configs leave Favorites with them.
+            removeFavoriteEntriesLocked { it.guid in removed }
             true
         }
     }
@@ -617,6 +621,8 @@ object MmkvManager {
         decodeSubscriptions().forEach { sub ->
             encodeServerList(mutableListOf(), sub.guid)
         }
+        // SaeidNG: no config left, no favorites left.
+        encodeFavoriteEntries(emptyList())
         return count
     }
 
@@ -856,6 +862,8 @@ object MmkvManager {
         }
         removeProfilePayloads(serverList)
         subStorage.remove(subid)
+        // SaeidNG: the subscription's favorites go with it.
+        removeFavoriteEntriesLocked { it.subscriptionId == subId }
         true
     }
 
@@ -934,6 +942,8 @@ object MmkvManager {
             return@withProfileIndexLock false
         }
         removeProfilePayloads(serverList)
+        // SaeidNG: the removed subscription's favorites go with it.
+        removeFavoriteEntriesLocked { it.subscriptionId == getSubscriptionId(subId) }
         false
     }
 
@@ -1203,6 +1213,152 @@ object MmkvManager {
         }
         restoreSubscriptionCategories(rewritten, name)
         false
+    }
+
+    //endregion
+
+    //region Favorites (SaeidNG, see Favorites)
+
+    /** SaeidNG: the stored favorite entries, as written; see [Favorites.parse]. */
+    private fun decodeFavoriteEntries(): List<Favorites.Entry> =
+        Favorites.parse(decodeSettingsString(AppConfig.PREF_FAVORITE_CONFIGS))
+
+    /** SaeidNG: stores [entries] as the favorites; whether the storage took it, a refusal logged. */
+    private fun encodeFavoriteEntries(entries: List<Favorites.Entry>): Boolean =
+        encodeSettings(AppConfig.PREF_FAVORITE_CONFIGS, Favorites.serialize(entries)).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the favorite configs")
+        }
+
+    /** SaeidNG: drops the favorite entries [matches] names; a refusal is logged, resolve prunes later. */
+    private fun removeFavoriteEntriesLocked(matches: (Favorites.Entry) -> Boolean) {
+        val entries = decodeFavoriteEntries()
+        val kept = entries.filterNot(matches)
+        if (kept != entries) encodeFavoriteEntries(kept)
+    }
+
+    /**
+     * SaeidNG: the favorite entries as they now stand and the guids they
+     * resolve to, in starred order. An entry whose guid still exists keeps
+     * it, its fingerprint refreshed from the profile as stored (an edit
+     * since it was starred must not break the next re-match). An entry
+     * whose guid is gone — a subscription update replaced it — is
+     * re-matched within its subscription by [Favorites.match] and its guid
+     * rewritten; one matching nothing stays stored, unresolved, in case the
+     * config returns. An entry whose subscription itself is gone is
+     * dropped. Changes are written back. Called under the profile index lock.
+     */
+    private fun resolveFavoritesLocked(): Pair<List<Favorites.Entry>, List<String>> {
+        val entries = decodeFavoriteEntries()
+        if (entries.isEmpty()) return entries to emptyList()
+        // A subscription counts as present while its payload is stored, even
+        // if the id list is damaged; only a deleted subscription (payload
+        // gone) drops its favorites.
+        fun subscriptionExists(id: String): Boolean =
+            id == DEFAULT_SUBSCRIPTION_ID || subStorage.decodeString(id) != null
+        val claimed = mutableSetOf<String>()
+        val resolved = mutableListOf<String>()
+        val updated = mutableListOf<Favorites.Entry>()
+        // One subscription's candidates, read once however many favorites it holds.
+        val candidatesBySubscription = mutableMapOf<String, List<Pair<String, ProfileItem>>>()
+        val identityByGuid = mutableMapOf<String, String>()
+        fun identityOf(guid: String, profile: ProfileItem): String =
+            identityByGuid.getOrPut(guid) {
+                Favorites.identityOf(
+                    profile,
+                    if (profile.configType == EConfigType.CUSTOM) {
+                        decodeServerRaw(guid)
+                    } else {
+                        null
+                    }
+                )
+            }
+        fun entryOf(guid: String, profile: ProfileItem): Favorites.Entry =
+            Favorites.entryOf(guid, profile).copy(identity = identityOf(guid, profile))
+
+        for (entry in entries) {
+            val current = decodeServerConfig(entry.guid)
+            if (current != null && entry.guid !in claimed &&
+                Favorites.subscriptionIdOf(current) == entry.subscriptionId
+            ) {
+                claimed += entry.guid
+                resolved += entry.guid
+                updated += entryOf(entry.guid, current)
+                continue
+            }
+            if (!subscriptionExists(entry.subscriptionId)) continue // subscription deleted: drop
+            val candidates = candidatesBySubscription.getOrPut(entry.subscriptionId) {
+                decodeServerList(entry.subscriptionId).mapNotNull { guid ->
+                    decodeServerConfig(guid)?.let { guid to it }
+                }
+            }.filter { it.first !in claimed }
+            val matched = Favorites.match(entry, candidates, ::identityOf)
+            if (matched == null) {
+                updated += entry
+            } else {
+                val profile = candidates.first { it.first == matched }.second
+                claimed += matched
+                resolved += matched
+                updated += entryOf(matched, profile)
+            }
+        }
+        if (updated != entries) encodeFavoriteEntries(updated)
+        return updated to resolved
+    }
+
+    /**
+     * SaeidNG: the favorite configs' guids in starred order, re-matched
+     * after a subscription update replaced them, see [resolveFavoritesLocked].
+     * Unresolved entries (their config is absent for now) are left out.
+     */
+    fun decodeFavoriteGuids(): List<String> = withProfileIndexLock {
+        resolveFavoritesLocked().second
+    }
+
+    /**
+     * SaeidNG: stars the config [guid] names, or unstars it. Starring
+     * appends it to the favorites in starred order, fingerprinted as stored
+     * now; one already starred keeps its place. False, with nothing
+     * written, when the config is gone or the storage refused it.
+     */
+    fun trySetFavorite(guid: String, favorite: Boolean): Boolean = withProfileIndexLock {
+        val (entries, _) = resolveFavoritesLocked()
+        if (!favorite) {
+            val kept = entries.filterNot { it.guid == guid }
+            return@withProfileIndexLock kept == entries || encodeFavoriteEntries(kept)
+        }
+        val profile = decodeServerConfig(guid) ?: return@withProfileIndexLock false
+        if (entries.any { it.guid == guid }) return@withProfileIndexLock true
+        val raw = if (profile.configType == EConfigType.CUSTOM) {
+            decodeServerRaw(guid)
+        } else {
+            null
+        }
+        encodeFavoriteEntries(entries + Favorites.entryOf(guid, profile, raw))
+    }
+
+    /** SaeidNG: unstars every favorite, the configs themselves untouched; how many entries went. */
+    fun tryClearFavorites(): Int = withProfileIndexLock {
+        val entries = decodeFavoriteEntries()
+        if (entries.isEmpty() || encodeFavoriteEntries(emptyList())) entries.size else 0
+    }
+
+    /**
+     * SaeidNG: orders the favorites by their measured delay, fastest first,
+     * untested/failed and unresolved entries last in their starred order.
+     * Only the entry order changes; no subscription list is touched.
+     */
+    fun trySortFavoritesByTestResults(): Boolean = withProfileIndexLock {
+        val (entries, resolved) = resolveFavoritesLocked()
+        val resolvedSet = resolved.toSet()
+        val sorted = entries.sortedBy { entry ->
+            if (entry.guid !in resolvedSet) {
+                Long.MAX_VALUE
+            } else {
+                val delay = decodeServerAffiliationInfo(entry.guid)?.testDelayMillis ?: 0L
+                if (delay <= 0L) Long.MAX_VALUE else delay
+            }
+        }
+        sorted == entries || encodeFavoriteEntries(sorted)
     }
 
     //endregion
