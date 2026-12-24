@@ -106,6 +106,12 @@ interface SubscriptionListSource {
     /** SaeidNG: hides/shows [name] in the top tabs. False when the storage refused it. */
     suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean
 
+    /** SaeidNG: the categories collapsed in the subscription list ("" = uncategorized). */
+    suspend fun loadCollapsedCategories(): List<String>
+
+    /** SaeidNG: collapses/expands [name] in the list (null = uncategorized). False when refused. */
+    suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean
+
     /** SaeidNG: renames the category [old] to [new], its subscriptions following. False when the storage refused it. */
     suspend fun renameCategory(old: String, new: String): Boolean
 
@@ -203,6 +209,12 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
 
     override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategoryHidden(name, hidden) }
+
+    override suspend fun loadCollapsedCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeCollapsedSubscriptionCategories() }
+
+    override suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategoryCollapsed(name, collapsed) }
 
     override suspend fun renameCategory(old: String, new: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }

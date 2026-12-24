@@ -160,6 +160,8 @@ fun SubSettingScreen(
     val categories by viewModel.categoriesFlow.collectAsStateWithLifecycle()
     // SaeidNG: categories hidden from the main screen's top tabs (switch on each header).
     val hiddenCategories by viewModel.hiddenCategoriesFlow.collectAsStateWithLifecycle()
+    // SaeidNG: collapsed sections, persisted across visits and restarts.
+    val collapsedCategories by viewModel.collapsedCategoriesFlow.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
@@ -169,9 +171,8 @@ fun SubSettingScreen(
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
 
-    // SaeidNG: search across all categories; collapsed category names (the uncategorized section is "").
+    // SaeidNG: search across all categories (searching shows every section expanded).
     var query by remember { mutableStateOf("") }
-    var collapsed by remember { mutableStateOf<Set<String>>(emptySet()) }
     // SaeidNG: the subscription whose category is being chosen; the new-category dialog, with the subscription
     // to put into it once created (null = just create); the category being renamed or deleted.
     var categoryTarget by remember { mutableStateOf<SubscriptionCache?>(null) }
@@ -295,16 +296,15 @@ fun SubSettingScreen(
             ) {
                 sections.forEach { section ->
                     val sectionKey = section.category ?: ""
-                    val isCollapsed = !searching && sectionKey in collapsed
+                    val isCollapsed = !searching &&
+                        SubscriptionCategories.isCollapsed(collapsedCategories, section.category)
                     val categoryIndex = section.category?.let { namedCategories.indexOf(it) } ?: -1
                     item(key = "category:$sectionKey") {
                         CategoryHeader(
                             name = section.category ?: stringResource(R.string.category_uncategorized),
                             count = totals[section.category] ?: section.subscriptions.size,
                             collapsed = isCollapsed,
-                            onToggle = {
-                                collapsed = if (isCollapsed) collapsed - sectionKey else collapsed + sectionKey
-                            },
+                            onToggle = { viewModel.setCategoryCollapsed(section.category, !isCollapsed) },
                             onMoveUp = section.category?.takeIf { categoryIndex > 0 }
                                 ?.let { name -> { viewModel.moveCategory(name, -1) } },
                             onMoveDown = section.category?.takeIf { categoryIndex in 0 until namedCategories.lastIndex }
