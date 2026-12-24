@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -184,6 +184,11 @@ fun SubSettingScreen(
             .filter { !searching || it.subscriptions.isNotEmpty() }
     }
     // SaeidNG: the count each header shows is the category's whole count, also while searching.
+    // SaeidNG: named categories in shown order, for the headers' Move up/down at the ends;
+    // the uncategorized section is not in it and always stays last.
+    val namedCategories = remember(subscriptions, categories) {
+        SubscriptionCategories.orderedNames(categories, subscriptions)
+    }
     val totals = remember(subscriptions, categories) {
         SubscriptionCategories.group(categories, subscriptions)
             .associate { it.category to it.subscriptions.size }
@@ -193,11 +198,16 @@ fun SubSettingScreen(
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // PattNG: by the keys of the subscriptions, which the rows are keyed by, not by their positions.
         // SaeidNG: section headers are not subscriptions; a drag onto one moves nothing.
+        // Reordering stays inside one category, and not while searching, where neighbours
+        // are hidden: the row menu's Move up/down covers that case.
+        if (searching) return@rememberReorderableLazyListState
         val fromId = from.key as? String ?: return@rememberReorderableLazyListState
         val toId = to.key as? String ?: return@rememberReorderableLazyListState
-        if (subscriptions.none { it.guid == fromId } || subscriptions.none { it.guid == toId }) {
-            return@rememberReorderableLazyListState
-        }
+        val fromSub = subscriptions.firstOrNull { it.guid == fromId } ?: return@rememberReorderableLazyListState
+        val toSub = subscriptions.firstOrNull { it.guid == toId } ?: return@rememberReorderableLazyListState
+        if (SubscriptionCategories.normalize(fromSub.subscription.category) !=
+            SubscriptionCategories.normalize(toSub.subscription.category)
+        ) return@rememberReorderableLazyListState
         viewModel.moveById(fromId, toId)
     }
 
@@ -282,6 +292,7 @@ fun SubSettingScreen(
                 sections.forEach { section ->
                     val sectionKey = section.category ?: ""
                     val isCollapsed = !searching && sectionKey in collapsed
+                    val categoryIndex = section.category?.let { namedCategories.indexOf(it) } ?: -1
                     item(key = "category:$sectionKey") {
                         CategoryHeader(
                             name = section.category ?: stringResource(R.string.category_uncategorized),
@@ -290,19 +301,24 @@ fun SubSettingScreen(
                             onToggle = {
                                 collapsed = if (isCollapsed) collapsed - sectionKey else collapsed + sectionKey
                             },
+                            onMoveUp = section.category?.takeIf { categoryIndex > 0 }
+                                ?.let { name -> { viewModel.moveCategory(name, -1) } },
+                            onMoveDown = section.category?.takeIf { categoryIndex in 0 until namedCategories.lastIndex }
+                                ?.let { name -> { viewModel.moveCategory(name, 1) } },
                             onRename = section.category?.let { name -> { renameTarget = name } },
                             onDelete = section.category?.let { name -> { deleteCategoryTarget = name } }
                         )
                     }
                     if (!isCollapsed) {
-                        items(
+                        itemsIndexed(
                             items = section.subscriptions,
-                            key = { it.guid }
-                        ) { subCache ->
+                            key = { _, subCache -> subCache.guid }
+                        ) { indexInSection, subCache ->
                             ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
                                 ReorderableListItem(
                                     scope = this,
-                                    isDragging = isDragging
+                                    isDragging = isDragging,
+                                    dragEnabled = !searching
                                 ) {
                                     SubscriptionRow(
                                         subCache = subCache,
@@ -314,7 +330,15 @@ fun SubSettingScreen(
                                             else onRemoveSub(subCache.guid)
                                         },
                                         onEnabledChange = { checked -> viewModel.setEnabled(subCache.guid, checked) },
-                                        onCategoryClick = { categoryTarget = subCache }
+                                        onCategoryClick = { categoryTarget = subCache },
+                                        // Move within the category, to the shown neighbour's place
+                                        // (also while searching, where hidden ones are jumped over).
+                                        onMoveUp = if (indexInSection > 0) {
+                                            { viewModel.moveById(subCache.guid, section.subscriptions[indexInSection - 1].guid) }
+                                        } else null,
+                                        onMoveDown = if (indexInSection < section.subscriptions.lastIndex) {
+                                            { viewModel.moveById(subCache.guid, section.subscriptions[indexInSection + 1].guid) }
+                                        } else null
                                     )
                                 }
                                 ItemDivider()
@@ -469,13 +493,15 @@ fun SubSettingScreen(
 /** SaeidNG: the "New category" row of the category chooser; a control character no typed name keeps (names are trimmed). */
 private const val NEW_CATEGORY_OPTION = "\u0000new-category"
 
-/** SaeidNG: a category section header: name and subscription count, tap to collapse or expand, menu to rename or delete. */
+/** SaeidNG: a category section header: name and count, tap to collapse/expand, menu to move, rename or delete. */
 @Composable
 private fun CategoryHeader(
     name: String,
     count: Int,
     collapsed: Boolean,
     onToggle: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
     onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
@@ -523,6 +549,22 @@ private fun CategoryHeader(
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_move_up)) },
+                        enabled = onMoveUp != null,
+                        onClick = {
+                            showMenu = false
+                            onMoveUp?.invoke()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_move_down)) },
+                        enabled = onMoveDown != null,
+                        onClick = {
+                            showMenu = false
+                            onMoveDown?.invoke()
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_rename_category)) },
                         onClick = {
                             showMenu = false
@@ -550,8 +592,11 @@ private fun SubscriptionRow(
     onShare: () -> Unit,
     onRemove: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
-    onCategoryClick: () -> Unit
+    onCategoryClick: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?
 ) {
+    var showMenu by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -580,28 +625,75 @@ private fun SubscriptionRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // SaeidNG: the subscription's category, tap to change it; "Category" while it has none.
+                // SaeidNG: the subscription's category, tap to change it. The chip says so
+                // ("Category: X" / "Set category", with a dropdown mark), and the row's
+                // overflow menu beside it repeats Set category with Move up/down, so neither
+                // depends on guessing that the chip (or a long-press drag) does it.
                 Spacer(modifier = Modifier.height(6.dp))
                 val category = subCache.subscription.category
-                Text(
-                    text = category ?: stringResource(R.string.title_subscription_category),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (category != null) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(50)
-                        )
-                        .clickable { onCategoryClick() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (category != null) {
+                            stringResource(R.string.category_chip, category)
+                        } else {
+                            stringResource(R.string.action_set_category) + " \u25BE"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (category != null) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { onCategoryClick() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                    Box {
+                        IconButton(onClick = { showMenu = true }, modifier = Modifier.width(40.dp)) {
+                            Icon(
+                                painterResource(R.drawable.ic_more_vert_24dp),
+                                contentDescription = stringResource(R.string.acc_more)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_set_category)) },
+                                onClick = {
+                                    showMenu = false
+                                    onCategoryClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_up)) },
+                                enabled = onMoveUp != null,
+                                onClick = {
+                                    showMenu = false
+                                    onMoveUp?.invoke()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_down)) },
+                                enabled = onMoveDown != null,
+                                onClick = {
+                                    showMenu = false
+                                    onMoveDown?.invoke()
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             Column(

@@ -663,7 +663,7 @@ object LegacyOutboundFlattener {
  * stored JSON: subscription updates, which only rewrite the update time and
  * usage on the stored item, and backup/restore, which copies the whole MMKV
  * stores, both keep it. The list of created categories (including empty
- * ones) is kept separately as a JSON array of names in creation order under
+ * ones) is kept separately as a JSON array of names in the user's order under
  * [AppConfig.PREF_SUBSCRIPTION_CATEGORIES] in settings storage, which
  * backup/restore carries too. Deleting a category only clears the name off
  * its subscriptions; it never deletes a subscription.
@@ -715,6 +715,31 @@ object SubscriptionCategories {
 
     /** [categories] without [name]. Its subscriptions become uncategorized; they are not deleted. */
     fun remove(categories: List<String>, name: String): List<String> = categories - name
+
+    /**
+     * [categories] with [name] moved one place [delta] (-1 = up, +1 = down), swapping with its
+     * neighbour; unchanged when [name] is not there or already at that end. The uncategorized
+     * section is not a category and never takes part: it always stays last, see [group].
+     */
+    fun move(categories: List<String>, name: String, delta: Int): List<String> {
+        val from = categories.indexOf(name)
+        val to = from + delta
+        if (from < 0 || to !in categories.indices) return categories
+        return categories.toMutableList().apply {
+            val neighbour = this[to]
+            this[to] = this[from]
+            this[from] = neighbour
+        }
+    }
+
+    /**
+     * The named categories in the order the grouped list shows them: [categories] in their
+     * stored order, then any category found only on a subscription (as a restored backup could
+     * hold). Moving one stores this whole order, so such a category joins the created list at
+     * the place it was shown instead of jumping when the order is saved.
+     */
+    fun orderedNames(categories: List<String>, subscriptions: List<SubscriptionCache>): List<String> =
+        group(categories, subscriptions).mapNotNull { it.category }
 
     /** The stored form: a JSON array of the names, in order. */
     fun serialize(categories: List<String>): String =
