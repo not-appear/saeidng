@@ -805,6 +805,37 @@ object SubscriptionCategories {
         if (hidden.isEmpty()) subscriptions
         else subscriptions.filterNot { isHidden(hidden, it.subscription.category) }
 
+    /** The collapsed list's key for [category]: its name, or "" for the uncategorized section. */
+    fun collapseKey(category: String?): String = normalize(category) ?: ""
+
+    /** Whether [category]'s section is collapsed in the subscription list. */
+    fun isCollapsed(collapsed: List<String>, category: String?): Boolean =
+        collapseKey(category) in collapsed
+
+    /** [collapsed] with [category] collapsed or expanded as [collapse] says; unchanged when already so. */
+    fun withCollapsed(collapsed: List<String>, category: String?, collapse: Boolean): List<String> {
+        val key = collapseKey(category)
+        return when {
+            collapse && key !in collapsed -> collapsed + key
+            !collapse -> collapsed - key
+            else -> collapsed
+        }
+    }
+
+    /** The collapsed categories [stored] holds; like [parse], but the "" uncategorized entry is kept. */
+    fun parseCollapsed(stored: String?): List<String> {
+        if (stored.isNullOrBlank()) return emptyList()
+        val array = runCatching { JsonParser.parseString(stored) }.getOrNull()
+            ?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        val keys = mutableListOf<String>()
+        for (elem in array) {
+            val raw = elem.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString ?: continue
+            val key = collapseKey(raw)
+            if (key !in keys) keys += key
+        }
+        return keys
+    }
+
     /**
      * Whether [subscription] matches the list search [query]: every word of
      * the query must appear in its name, URL, or category, ignoring case, so
