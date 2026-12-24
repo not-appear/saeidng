@@ -53,6 +53,10 @@ class SubscriptionsViewModel(
     private val _hiddenCategoriesFlow = MutableStateFlow<List<String>>(emptyList())
     val hiddenCategoriesFlow: StateFlow<List<String>> = _hiddenCategoriesFlow.asStateFlow()
 
+    /** SaeidNG: categories collapsed in this list ("" = uncategorized), read with the subscriptions. */
+    private val _collapsedCategoriesFlow = MutableStateFlow<List<String>>(emptyList())
+    val collapsedCategoriesFlow: StateFlow<List<String>> = _collapsedCategoriesFlow.asStateFlow()
+
     /** PattNG: whether a delete is confirmed first, as the settings have it, read with the subscriptions, see [reload]. */
     private val _confirmRemove = MutableStateFlow(false)
     val confirmRemove: StateFlow<Boolean> = _confirmRemove.asStateFlow()
@@ -105,7 +109,7 @@ class SubscriptionsViewModel(
         return viewModelScope.launch {
             suspend fun readAll() = storage.withLock {
                 Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) to
-                    source.loadHiddenCategories()
+                    (source.loadHiddenCategories() to source.loadCollapsedCategories())
             }
             var read = readAll()
             // The writes of the changes asked for meanwhile wait for the storage, and have it before the next reading.
@@ -115,7 +119,8 @@ class SubscriptionsViewModel(
             }
             val (loaded, confirm, categories) = read.first
             _categoriesFlow.value = categories
-            _hiddenCategoriesFlow.value = read.second
+            _hiddenCategoriesFlow.value = read.second.first
+            _collapsedCategoriesFlow.value = read.second.second
             _confirmRemove.value = confirm
             subscriptions.clear()
             subscriptions.addAll(loaded)
@@ -199,6 +204,7 @@ class SubscriptionsViewModel(
         changes++
         _categoriesFlow.value = shown
         _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.map { if (it == old) normalized else it }
+        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.map { if (it == old) normalized else it }
         subscriptions.replaceAll {
             if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = normalized)) else it
         }
@@ -214,6 +220,7 @@ class SubscriptionsViewModel(
         changes++
         _categoriesFlow.value = SubscriptionCategories.remove(_categoriesFlow.value, name)
         _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value - name
+        _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value - name
         subscriptions.replaceAll {
             if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
         }
@@ -245,7 +252,22 @@ class SubscriptionsViewModel(
         if (updated == _hiddenCategoriesFlow.value) return
         changes++
         _hiddenCategoriesFlow.value = updated
+        // Hiding also collapses the section here, showing expands it (storage does the same).
+        _collapsedCategoriesFlow.value =
+            SubscriptionCategories.withCollapsed(_collapsedCategoriesFlow.value, name, collapse = hidden)
         store(changesGroups = true) { source.setCategoryHidden(name, hidden) }
+    }
+
+    /**
+     * SaeidNG: collapses the category [name] in this list, or expands it (null = the
+     * uncategorized section), shown at once and stored so, across visits and restarts.
+     */
+    fun setCategoryCollapsed(name: String?, collapsed: Boolean) {
+        val updated = SubscriptionCategories.withCollapsed(_collapsedCategoriesFlow.value, name, collapsed)
+        if (updated == _collapsedCategoriesFlow.value) return
+        changes++
+        _collapsedCategoriesFlow.value = updated
+        store(changesGroups = false) { source.setCategoryCollapsed(name, collapsed) }
     }
 
     internal fun shareQRCode(url: String) {

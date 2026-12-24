@@ -112,11 +112,28 @@ class SubscriptionsViewModelTest {
         override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
             write("categoryHidden $name $hidden") {
                 hiddenCategories = if (hidden) hiddenCategories + name else hiddenCategories - name
+                // As the real storage: hiding collapses the section, showing expands it.
+                collapsedCategories = if (hidden) {
+                    if (name in collapsedCategories) collapsedCategories else collapsedCategories + name
+                } else collapsedCategories - name
+            }
+
+        var collapsedCategories: List<String> = emptyList()
+
+        override suspend fun loadCollapsedCategories(): List<String> = collapsedCategories
+
+        override suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+            write("categoryCollapsed $name $collapsed") {
+                val key = name ?: ""
+                collapsedCategories = if (collapsed) {
+                    if (key in collapsedCategories) collapsedCategories else collapsedCategories + key
+                } else collapsedCategories - key
             }
 
         override suspend fun renameCategory(old: String, new: String): Boolean = write("renameCategory $old $new") {
             categories = categories.map { if (it == old) new else it }
             hiddenCategories = hiddenCategories.map { if (it == old) new else it }
+            collapsedCategories = collapsedCategories.map { if (it == old) new else it }
             stored = stored.map {
                 if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = new)) else it
             }
@@ -125,6 +142,7 @@ class SubscriptionsViewModelTest {
         override suspend fun deleteCategory(name: String): Boolean = write("deleteCategory $name") {
             categories = categories - name
             hiddenCategories = hiddenCategories - name
+            collapsedCategories = collapsedCategories - name
             stored = stored.map {
                 if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
             }
@@ -733,5 +751,36 @@ class SubscriptionsViewModelTest {
         viewModel.deleteCategory("Cloudflare Subs")
         assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
         assertTrue(source.hiddenCategories.isEmpty())
+    }
+
+    @Test
+    fun collapsedCategoriesPersistAndHidingCollapsesTheSection() {
+        source.categories = listOf("Cloudflare Subs", "Free Subs")
+        source.collapsedCategories = listOf("Free Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+        // Read back as stored: the section starts collapsed on a fresh visit.
+        assertEquals(listOf("Free Subs"), viewModel.collapsedCategoriesFlow.value)
+
+        viewModel.setCategoryCollapsed("Cloudflare Subs", collapsed = true)
+        viewModel.setCategoryCollapsed(null, collapsed = true)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", ""), source.collapsedCategories)
+
+        viewModel.setCategoryCollapsed("Free Subs", collapsed = false)
+        assertEquals(listOf("Cloudflare Subs", ""), viewModel.collapsedCategoriesFlow.value)
+
+        // Hiding a category collapses its section here too; showing it expands it again.
+        viewModel.setCategoryHidden("Free Subs", hidden = true)
+        assertEquals(listOf("Cloudflare Subs", "", "Free Subs"), viewModel.collapsedCategoriesFlow.value)
+        assertEquals(viewModel.collapsedCategoriesFlow.value, source.collapsedCategories)
+        viewModel.setCategoryHidden("Free Subs", hidden = false)
+        assertEquals(listOf("Cloudflare Subs", ""), source.collapsedCategories)
+
+        // Rename and delete carry the collapsed state with the category.
+        viewModel.renameCategory("Cloudflare Subs", "CF")
+        assertEquals(listOf("CF", ""), source.collapsedCategories)
+        viewModel.deleteCategory("CF")
+        assertEquals(listOf(""), source.collapsedCategories)
+        assertEquals(listOf(""), viewModel.collapsedCategoriesFlow.value)
     }
 }

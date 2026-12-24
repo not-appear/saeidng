@@ -138,6 +138,8 @@ object AppConfig {
     const val PREF_SUBSCRIPTION_CATEGORIES = "pref_subscription_categories"
     /** Categories hidden from the main screen's top tabs, JSON array of names; see SubscriptionCategories. */
     const val PREF_HIDDEN_SUBSCRIPTION_CATEGORIES = "pref_hidden_subscription_categories"
+    /** Categories collapsed in the subscription list, JSON array of names ("" = uncategorized). */
+    const val PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES = "pref_collapsed_subscription_categories"
     /** Whether the preset subscription categories were seeded once; set forever after, so a deleted preset stays deleted. */
     const val PREF_SUBSCRIPTION_CATEGORIES_SEEDED = "pref_subscription_categories_seeded"
 
