@@ -45,7 +45,7 @@ class SubscriptionsViewModel(
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
 
-    /** SaeidNG: the categories the user created, in creation order, read with the subscriptions, see [reload]. */
+    /** SaeidNG: the categories the user created, in the user's order, read with the subscriptions, see [reload]. */
     private val _categoriesFlow = MutableStateFlow<List<String>>(emptyList())
     val categoriesFlow: StateFlow<List<String>> = _categoriesFlow.asStateFlow()
 
@@ -210,6 +210,21 @@ class SubscriptionsViewModel(
         store(changesGroups = false) { source.deleteCategory(name) }
     }
 
+    /**
+     * SaeidNG: moves the category [name] one place [delta] (-1 = up, +1 = down) among the named
+     * categories as the list shows them, shown at once and stored so; the uncategorized section
+     * is not a category and always stays last. A category found only on subscriptions joins the
+     * stored list at its shown place. Nothing at either end. A refusal is told, see [refused].
+     */
+    fun moveCategory(name: String, delta: Int) {
+        val shown = SubscriptionCategories.orderedNames(_categoriesFlow.value, subscriptions)
+        val moved = SubscriptionCategories.move(shown, name, delta)
+        if (moved == shown) return
+        changes++
+        _categoriesFlow.value = moved
+        store(changesGroups = false) { source.saveCategoryOrder(moved) }
+    }
+
     internal fun shareQRCode(url: String) {
         dismissQRCode()
         qrCodeJob = viewModelScope.launch {
@@ -236,6 +251,13 @@ class SubscriptionsViewModel(
      * move the storage refused is told, see [refused].
      */
     internal fun moveById(fromId: String, toId: String) {
+        // SaeidNG: reordering stays inside one category; dragging onto another category's
+        // subscription moves nothing (changing category is the chip / "Set category" menu).
+        val from = subscriptions.firstOrNull { it.guid == fromId } ?: return
+        val to = subscriptions.firstOrNull { it.guid == toId } ?: return
+        if (SubscriptionCategories.normalize(from.subscription.category) !=
+            SubscriptionCategories.normalize(to.subscription.category)
+        ) return
         if (!subscriptions.moveItem(subscriptions.indexOfFirst { it.guid == fromId }, subscriptions.indexOfFirst { it.guid == toId })) return
         changes++
         _subsFlow.value = subscriptions.toList()
