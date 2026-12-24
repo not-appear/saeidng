@@ -249,6 +249,13 @@ open class MainActivity : HelperBaseComponentActivity() {
         LauncherManager.startService(this)
     }
 
+    // SaeidNG: the subscription a config created or edited from the main
+    // screen belongs to; the virtual Favorites group holds no configs, so
+    // from there it is the default group, as from "All".
+    private fun editorSubscriptionId(): String =
+        mainViewModel.uiState.value.selectedGroupId
+            .takeIf { it != AppConfig.FAVORITES_GROUP_ID }.orEmpty()
+
     private fun importManually(createConfigType: Int) {
         val intent = when (createConfigType) {
             EConfigType.POLICYGROUP.value -> Intent(this, ServerGroupActivity::class.java)
@@ -267,7 +274,7 @@ open class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            putExtra("subscriptionId", editorSubscriptionId())
         }
         profileEditorLauncher.launch(intent)
     }
@@ -306,7 +313,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            putExtra("subscriptionId", editorSubscriptionId())
         }
         profileEditorLauncher.launch(intent)
     }

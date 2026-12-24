@@ -544,4 +544,149 @@ class SaeidNgLogicTest {
         assertEquals(emptyList<String>(), SubscriptionCategories.parse("not json"))
         assertEquals(listOf("Mine"), SubscriptionCategories.parse("""[" Mine ","mine",""]"""))
     }
+
+    // ---------- Favorites ----------
+
+    private fun favoriteProfile(
+        remarks: String = "Alpha",
+        server: String = "a.example.com",
+        port: String = "443",
+        password: String = "secret-1",
+        type: EConfigType = EConfigType.VLESS,
+    ) = ProfileItem.create(type).apply {
+        subscriptionId = "sub-1"
+        this.remarks = remarks
+        this.server = server
+        serverPort = port
+        this.password = password
+    }
+
+    @Test
+    fun favorites_entryRoundtripsThroughStoredJson() {
+        val entry = Favorites.entryOf("guid-1", favoriteProfile())
+        val restored = Favorites.parse(Favorites.serialize(listOf(entry)))
+        assertEquals(listOf(entry), restored)
+        assertEquals("sub-1", restored.single().subscriptionId)
+        assertEquals("VLESS", restored.single().configType)
+        assertTrue(restored.single().identity.isNotBlank())
+        // No credential rides in the stored form, only its hash.
+        assertFalse(Favorites.serialize(listOf(entry)).contains("secret-1"))
+    }
+
+    @Test
+    fun favorites_parseDropsUnreadableAndDuplicateEntries() {
+        assertEquals(emptyList<Favorites.Entry>(), Favorites.parse(null))
+        assertEquals(emptyList<Favorites.Entry>(), Favorites.parse("not json"))
+        val stored = """[
+            {"guid":"g1","subscriptionId":"s1","remarks":"A"},
+            {"guid":"g1","subscriptionId":"s1","remarks":"A again"},
+            {"subscriptionId":"s1","remarks":"no guid"},
+            {"guid":"g2","remarks":"no subscription"},
+            "junk"
+        ]"""
+        assertEquals(listOf("g1"), Favorites.parse(stored).map { it.guid })
+    }
+
+    @Test
+    fun favorites_identityIgnoresRemarksButNotCredentials() {
+        val renamed = favoriteProfile(remarks = "Renamed by panel")
+        assertEquals(
+            Favorites.identityOf(favoriteProfile()),
+            Favorites.identityOf(renamed)
+        )
+        assertFalse(
+            Favorites.identityOf(favoriteProfile()) ==
+                Favorites.identityOf(favoriteProfile(password = "secret-2"))
+        )
+    }
+
+    @Test
+    fun favorites_customIdentityUsesRawConfigRegardlessOfKeyOrder() {
+        val profile = favoriteProfile(type = EConfigType.CUSTOM)
+        val rawA = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"A"}"""
+        val rawB = """{"remarks":"A","outbounds":[{"settings":{"vnext":[]},"protocol":"vless"}]}"""
+        assertEquals(
+            Favorites.identityOf(profile, rawA),
+            Favorites.identityOf(profile, rawB)
+        )
+    }
+
+    @Test
+    fun favorites_matchByIdentityAfterUpdateReplacesGuidAndRemarks() {
+        val entry = Favorites.entryOf("old-guid", favoriteProfile())
+        val candidates = listOf(
+            "new-other" to favoriteProfile(remarks = "Beta", server = "b.example.com"),
+            "new-guid" to favoriteProfile(remarks = "Alpha (renamed)"),
+        )
+        assertEquals(
+            "new-guid",
+            Favorites.match(entry, candidates) { _, profile -> Favorites.identityOf(profile) }
+        )
+    }
+
+    @Test
+    fun favorites_matchByRemarksServerPortTypeWhenPasswordRotated() {
+        val entry = Favorites.entryOf("old-guid", favoriteProfile())
+        val candidates = listOf(
+            "new-other" to favoriteProfile(remarks = "Alpha", server = "other.example.com", password = "x"),
+            "new-guid" to favoriteProfile(password = "rotated"),
+        )
+        assertEquals(
+            "new-guid",
+            Favorites.match(entry, candidates) { _, profile -> Favorites.identityOf(profile) }
+        )
+    }
+
+    @Test
+    fun favorites_matchLooseTiersOnlyWhenUnique() {
+        val entry = Favorites.entryOf("old-guid", favoriteProfile())
+        val identity = { _: String, profile: ProfileItem -> Favorites.identityOf(profile) }
+        // Port changed, everything else same: unique remarks+server matches.
+        assertEquals(
+            "moved-port",
+            Favorites.match(
+                entry,
+                listOf("moved-port" to favoriteProfile(port = "8443", password = "rotated")),
+                identity
+            )
+        )
+        // Server changed too: unique remarks+type matches.
+        assertEquals(
+            "moved-server",
+            Favorites.match(
+                entry,
+                listOf(
+                    "moved-server" to favoriteProfile(server = "c.example.com", password = "rotated"),
+                    "other" to favoriteProfile(remarks = "Beta", server = "d.example.com")
+                ),
+                identity
+            )
+        )
+        // Two configs share the remarks: no guess is starred.
+        assertNull(
+            Favorites.match(
+                entry,
+                listOf(
+                    "one" to favoriteProfile(server = "c.example.com", password = "rotated"),
+                    "two" to favoriteProfile(server = "d.example.com", password = "rotated")
+                ),
+                identity
+            )
+        )
+        // A different protocol with the same remarks never matches.
+        assertNull(
+            Favorites.match(
+                entry,
+                listOf(
+                    "trojan" to favoriteProfile(
+                        server = "c.example.com",
+                        password = "rotated",
+                        type = EConfigType.TROJAN
+                    )
+                ),
+                identity
+            )
+        )
+        assertNull(Favorites.match(entry, emptyList(), identity))
+    }
 }

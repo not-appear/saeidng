@@ -448,6 +448,35 @@ private fun IosSegmentContent(remarks: String, count: Int, selected: Boolean) {
 }
 
 /**
+ * SaeidNG: the favorite star on a server row, both themes: filled amber when
+ * the config is starred, an outline when not. Tapping toggles it; the config
+ * itself stays in its own group and also appears in Favorites.
+ */
+@Composable
+fun FavoriteStarButton(
+    isFavorite: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IconButton(onClick = onToggle, modifier = modifier.size(36.dp)) {
+        Icon(
+            painter = painterResource(
+                if (isFavorite) R.drawable.ic_star_24dp else R.drawable.ic_star_border_24dp
+            ),
+            contentDescription = stringResource(
+                if (isFavorite) R.string.acc_remove_favorite else R.string.acc_add_favorite
+            ),
+            tint = if (isFavorite) {
+                Color(0xFFF5A623)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            },
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+/**
  * SaeidNG: one server row inside the iOS grouped card. The title is the server name, the
  * subtitle its details, the protocol line sits below them, the measured delay is a coloured
  * pill on the right, and the selected server carries iOS's blue checkmark. Tapping the row
@@ -465,7 +494,9 @@ fun IosServerRow(
     showDivider: Boolean,
     onSelect: () -> Unit,
     onMore: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val testResult = if (testDelayMillis == 0L) {
@@ -522,6 +553,7 @@ fun IosServerRow(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
+            FavoriteStarButton(isFavorite = isFavorite, onToggle = onToggleFavorite)
             IconButton(onClick = onMore, modifier = Modifier.size(36.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.ic_more_vert_24dp),
@@ -590,7 +622,9 @@ fun IosServerGridCell(
     isSelected: Boolean,
     onSelect: () -> Unit,
     onMore: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val testResult = if (testDelayMillis == 0L) {
@@ -627,6 +661,11 @@ fun IosServerGridCell(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
+            FavoriteStarButton(
+                isFavorite = isFavorite,
+                onToggle = onToggleFavorite,
+                modifier = Modifier.size(32.dp)
+            )
             IconButton(onClick = onMore, modifier = Modifier.size(32.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.ic_more_vert_24dp),

@@ -35,6 +35,12 @@ data class MainUiState(
      */
     val selectedServerRemarks: String? = null,
     val selectedSubscriptionRemarks: String? = null,
+    /**
+     * SaeidNG: the favorite (starred) configs' guids in starred order, for the
+     * star on each row and the Favorites tab's count. The configs themselves
+     * stay in their own groups; Favorites is a virtual view of these guids.
+     */
+    val favoriteGuids: List<String> = emptyList(),
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
@@ -88,6 +94,9 @@ sealed interface MainAction {
 
     data class SelectGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction
+
+    /** SaeidNG: star or unstar the config [guid] names; see Favorites. */
+    data class ToggleFavorite(val guid: String) : MainAction
     data class RemoveServer(val guid: String) : MainAction
 
     /** PattNG: a drag moved the profile [fromGuid] names to where the one [toGuid] names stands in [groupId]. */

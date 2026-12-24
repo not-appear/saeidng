@@ -243,6 +243,7 @@ fun MainScreen(
                 isRunning = isRunning,
                 displayText = displayText,
                 selectedServerDelayMillis = selectedServerDelayMillis,
+                favoriteCount = uiState.favoriteGuids.size,
                 isLoading = isLoading,
                 pagerState = pagerState,
                 onAction = onAction,
@@ -369,6 +370,7 @@ fun MainScreen(
                                     shareTarget = Triple(guid, profile, true)
                                 },
                                 onRemoveServer = removeServer,
+                                favoriteCount = uiState.favoriteGuids.size,
                                 contentPadding = PaddingValues(
                                     start = 0.dp,
                                     top = 0.dp,

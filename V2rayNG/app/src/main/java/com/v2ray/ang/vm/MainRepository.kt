@@ -152,15 +152,37 @@ class MainRepository(
         MmkvManager.decodeHiddenSubscriptionCategories()
 
     override fun getServerGuidList(groupId: String): List<String> =
-        if (groupId.isEmpty()) {
-            // SaeidNG: the "All" tab leaves out hidden categories' configs too.
-            MmkvManager.decodeVisibleAllServerList()
-        } else {
-            MmkvManager.decodeServerList(groupId)
+        when {
+            // SaeidNG: the virtual Favorites group, in starred order; a starred
+            // config in a hidden category still shows here, that is its point.
+            groupId == AppConfig.FAVORITES_GROUP_ID -> MmkvManager.decodeFavoriteGuids()
+            groupId.isEmpty() -> {
+                // SaeidNG: the "All" tab leaves out hidden categories' configs too.
+                MmkvManager.decodeVisibleAllServerList()
+            }
+            else -> MmkvManager.decodeServerList(groupId)
         }
 
     override fun getServerCount(groupId: String): Int =
-        if (groupId.isEmpty()) 0 else MmkvManager.decodeServerList(groupId).size
+        when {
+            groupId == AppConfig.FAVORITES_GROUP_ID -> MmkvManager.decodeFavoriteGuids().size
+            groupId.isEmpty() -> 0
+            else -> MmkvManager.decodeServerList(groupId).size
+        }
+
+    override fun getFavoritesGroupName(): String =
+        localizedContext.getString(R.string.favorites_group)
+
+    override fun getFavoriteGuids(): List<String> = MmkvManager.decodeFavoriteGuids()
+
+    override fun setFavorite(guid: String, favorite: Boolean): Boolean =
+        MmkvManager.trySetFavorite(guid, favorite)
+
+    override fun clearFavorites(): Int = MmkvManager.tryClearFavorites()
+
+    override fun sortFavoritesByTestResults() {
+        MmkvManager.trySortFavoritesByTestResults()
+    }
 
     override fun decodeServerConfig(guid: String): ProfileItem? =
         MmkvManager.decodeServerConfig(guid)
@@ -179,7 +201,11 @@ class MainRepository(
         MmkvManager.removeInvalidServer(guid)
 
     override fun removeInvalidServersInGroup(groupId: String): Int =
-        if (groupId.isEmpty()) {
+        if (groupId == AppConfig.FAVORITES_GROUP_ID) {
+            // SaeidNG: Favorites is a virtual view; bulk removal there must not
+            // delete the underlying configs, see MainViewModel.
+            0
+        } else if (groupId.isEmpty()) {
             MmkvManager.removeInvalidServer("")
         } else {
             getServerGuidList(groupId).sumOf(::removeInvalidServerByGuid)

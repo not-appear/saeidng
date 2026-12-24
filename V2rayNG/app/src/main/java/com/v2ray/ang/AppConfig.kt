@@ -19,6 +19,9 @@ object AppConfig {
     // Default subscription ID for ungrouped servers
     const val DEFAULT_SUBSCRIPTION_ID = "__default_subscription__"
 
+    /** SaeidNG: the virtual Favorites group's id; never a stored subscription, see Favorites. */
+    const val FAVORITES_GROUP_ID = "__favorites__"
+
     /** Preferences mapped to MMKV storage. */
     const val PREF_SNIFFING_ENABLED = "pref_sniffing_enabled"
     const val PREF_ROUTE_ONLY_ENABLED = "pref_route_only_enabled"
@@ -146,6 +149,8 @@ object AppConfig {
     const val PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES = "pref_collapsed_subscription_categories"
     /** Whether the preset subscription categories were seeded once; set forever after, so a deleted preset stays deleted. */
     const val PREF_SUBSCRIPTION_CATEGORIES_SEEDED = "pref_subscription_categories_seeded"
+    /** Favorite configs, JSON array of fingerprint entries in starred order; see Favorites. */
+    const val PREF_FAVORITE_CONFIGS = "pref_favorite_configs"
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"

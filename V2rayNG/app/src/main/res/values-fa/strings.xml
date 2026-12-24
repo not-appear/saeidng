@@ -896,6 +896,10 @@
     <string name="menu_diagnostics">عیب‌یابی شبکه</string>
     <string name="menu_iran_preset_toggle">پریست ایران: تغییر حالت</string>
     <string name="action_stop_test">توقف تست</string>
+    <string name="favorites_group">علاقه‌مندی‌ها</string>
+    <string name="favorites_empty">هنوز علاقه‌مندی‌ای نیست. روی ستارهٔ یک کانفیگ بزنید تا اینجا اضافه شود؛ در گروه خودش هم می‌ماند.</string>
+    <string name="acc_add_favorite">افزودن به علاقه‌مندی‌ها</string>
+    <string name="acc_remove_favorite">حذف از علاقه‌مندی‌ها</string>
     <string name="active_config_label">کانفیگ فعال: %1$s — اشتراک: %2$s</string>
     <string name="active_config_label_no_subscription">کانفیگ فعال: %1$s</string>
     <string name="active_config_none">کانفیگی انتخاب نشده</string>
