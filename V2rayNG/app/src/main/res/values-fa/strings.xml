@@ -537,6 +537,10 @@
     <string name="message_delete_category">این دسته‌بندی حذف شود؟ اشتراک‌های آن بدون دسته‌بندی می‌شوند؛ هیچ‌کدام حذف نمی‌شوند.</string>
     <string name="hint_search_subscriptions">جستجوی اشتراک‌ها</string>
     <string name="toast_category_exists">دسته‌بندی‌ای با این نام از قبل وجود دارد.</string>
+    <string name="action_set_category">تعیین دسته‌بندی</string>
+    <string name="action_move_up">انتقال به بالا</string>
+    <string name="action_move_down">انتقال به پایین</string>
+    <string name="category_chip">دسته‌بندی: %1$s \u25BE</string>
 
     <string name="share_method_qrcode">کد QR</string>
     <string name="share_method_clipboard">کپی لینک کانفیگ</string>

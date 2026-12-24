@@ -85,7 +85,7 @@ interface SubscriptionListSource {
      */
     suspend fun moveSubscription(fromId: String, toId: String): Boolean
 
-    /** SaeidNG: the categories the user created, in creation order. */
+    /** SaeidNG: the categories the user created, in the user's order. */
     suspend fun loadCategories(): List<String>
 
     /**
@@ -96,6 +96,9 @@ interface SubscriptionListSource {
 
     /** SaeidNG: creates the empty category [name] names. False when the storage refused it. */
     suspend fun createCategory(name: String): Boolean
+
+    /** SaeidNG: stores [categories] as the created categories in that order. False when refused. */
+    suspend fun saveCategoryOrder(categories: List<String>): Boolean
 
     /** SaeidNG: renames the category [old] to [new], its subscriptions following. False when the storage refused it. */
     suspend fun renameCategory(old: String, new: String): Boolean
@@ -185,6 +188,9 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
 
     override suspend fun createCategory(name: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryCreateSubscriptionCategory(name) }
+
+    override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.trySaveSubscriptionCategoryOrder(categories) }
 
     override suspend fun renameCategory(old: String, new: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }

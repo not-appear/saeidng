@@ -458,6 +458,10 @@
     <string name="message_delete_category">Delete this category? Its subscriptions become uncategorized; none of them is deleted.</string>
     <string name="hint_search_subscriptions">Search subscriptions</string>
     <string name="toast_category_exists">A category with this name already exists.</string>
+    <string name="action_set_category">Set category</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="category_chip">Category: %1$s \u25BE</string>
     <string name="share_method_qrcode">QR کوډ</string>
     <string name="share_method_clipboard">د پروفایل لینک کاپي کول</string>
     <string name="share_method_full_content">بشپړ کانفیګریشن کاپي کول</string>
