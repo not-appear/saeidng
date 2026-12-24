@@ -89,6 +89,8 @@ fun IosMainScreen(
     mainViewModel: MainViewModel,
     groups: List<GroupMapItem>,
     selectedGuid: String?,
+    selectedServerRemarks: String?,
+    selectedSubscriptionRemarks: String?,
     locateTarget: LocateTarget?,
     doubleColumnDisplay: Boolean,
     searchQuery: String,
@@ -174,9 +176,18 @@ fun IosMainScreen(
             }
 
             if (groups.isNotEmpty()) {
+                // SaeidNG: always-visible active-config bar under the segmented
+                // control; tapping it jumps to the selected config's group and
+                // row, see ActiveConfigBar.
+                ActiveConfigBar(
+                    selectedServerRemarks = selectedServerRemarks,
+                    selectedSubscriptionRemarks = selectedSubscriptionRemarks,
+                    onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) }
+                )
+
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     userScrollEnabled = true,
                     beyondViewportPageCount = 1,
                     key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }

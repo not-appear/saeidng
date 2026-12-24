@@ -27,6 +27,14 @@ data class MainUiState(
     val groups: List<GroupMapItem> = emptyList(),
     val selectedGroupId: String = "",
     val selectedGuid: String? = null,
+    /**
+     * SaeidNG: the selected config's name and its subscription's name, for the
+     * always-visible active-config bar. The selected config may live in a group
+     * other than the one on screen, where its blue checkmark cannot be seen, so
+     * the bar names it from here; null when nothing is selected.
+     */
+    val selectedServerRemarks: String? = null,
+    val selectedSubscriptionRemarks: String? = null,
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
