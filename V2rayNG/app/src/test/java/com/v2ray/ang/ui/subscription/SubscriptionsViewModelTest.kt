@@ -725,6 +725,68 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
+    fun aSubscriptionMovesToTheTopAndBottomOfItsCategoryOnly() {
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        source.stored = listOf(
+            SubscriptionCache("a", SubscriptionItem(remarks = "Alpha", category = "Cloudflare Subs")),
+            SubscriptionCache("b", SubscriptionItem(remarks = "Beta", category = "My Host")),
+            SubscriptionCache("c", SubscriptionItem(remarks = "Gamma", category = "Cloudflare Subs")),
+            SubscriptionCache("d", SubscriptionItem(remarks = "Delta", category = "Cloudflare Subs")),
+            SubscriptionCache("e", SubscriptionItem(remarks = "Epsilon")),
+            SubscriptionCache("f", SubscriptionItem(remarks = "Zeta")),
+        )
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        // Bottom of Cloudflare Subs: past c and d, the other rows untouched.
+        viewModel.moveWithinCategoryToEdge("a", top = false)
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), viewModel.shown())
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), source.stored.map { it.guid })
+
+        // Top of Cloudflare Subs again, from the bottom.
+        viewModel.moveWithinCategoryToEdge("a", top = true)
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), viewModel.shown())
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), source.stored.map { it.guid })
+
+        // Already at that end, or alone in its category: nothing is stored.
+        val writes = source.done.size
+        viewModel.moveWithinCategoryToEdge("a", top = true)
+        viewModel.moveWithinCategoryToEdge("d", top = false)
+        viewModel.moveWithinCategoryToEdge("b", top = true)
+        viewModel.moveWithinCategoryToEdge("b", top = false)
+        viewModel.moveWithinCategoryToEdge("gone", top = true)
+        assertEquals(writes, source.done.size)
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), viewModel.shown())
+
+        // The uncategorized section is its own: top/bottom works among them.
+        viewModel.moveWithinCategoryToEdge("f", top = true)
+        assertEquals(listOf("a", "b", "c", "d", "f", "e"), viewModel.shown())
+        assertEquals(listOf("a", "b", "c", "d", "f", "e"), source.stored.map { it.guid })
+    }
+
+    @Test
+    fun aCategoryReorderOrAssignmentStoredWhileOutOfSightIsToldToTheMainScreen() {
+        // SaeidNG: the category order is the tab order, so a reorder or a
+        // category change that lands after the list closed must still reach
+        // the main screen, or the tabs would keep the old order until restart.
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        val viewModel = viewModel()
+        viewModel.reload()
+        val gate = CompletableDeferred<Unit>()
+        source.writeGate = gate
+
+        viewModel.moveCategory("My Host", -1)
+        viewModel.setCategory("a", "My Host")
+        viewModel.onScreenHidden()
+        assertEquals(0, source.announcements)
+        gate.complete(Unit)
+
+        assertEquals(listOf("My Host", "Cloudflare Subs"), source.categories)
+        assertEquals("My Host", source.stored.first { it.guid == "a" }.subscription.category)
+        assertEquals(1, source.announcements)
+    }
+
+    @Test
     fun aCategoryIsHiddenAndShownAgainAndRenameAndDeleteFollowIt() {
         source.categories = listOf("Cloudflare Subs", "Suspended CF Subs")
         val viewModel = viewModel()

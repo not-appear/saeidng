@@ -33,6 +33,9 @@ interface MainDataSource : Closeable {
 
     /** SaeidNG: categories hidden from the top tabs; their subscriptions get no tab. */
     fun getHiddenSubscriptionCategories(): List<String> = emptyList()
+
+    /** SaeidNG: the created categories in the user's order; that order drives the top tab order. */
+    fun getSubscriptionCategories(): List<String> = emptyList()
     fun getSubscriptionItem(id: String): SubscriptionItem?
 
     fun getServerGuidList(groupId: String): List<String>
