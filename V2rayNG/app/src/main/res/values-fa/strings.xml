@@ -871,6 +871,10 @@
     <string name="menu_diagnostics">عیب‌یابی شبکه</string>
     <string name="menu_iran_preset_toggle">پریست ایران: تغییر حالت</string>
     <string name="action_stop_test">توقف تست</string>
+    <string name="active_config_label">کانفیگ فعال: %1$s — اشتراک: %2$s</string>
+    <string name="active_config_label_no_subscription">کانفیگ فعال: %1$s</string>
+    <string name="active_config_none">کانفیگی انتخاب نشده</string>
+    <string name="acc_go_to_active_config">برو به کانفیگ فعال</string>
     <string name="smart_select_testing">انتخاب هوشمند: در حال تست بهترین گزینه‌ها…</string>
     <string name="smart_select_none">انتخاب هوشمند: هیچ سروری پاسخ نداد</string>
     <string name="smart_select_done">انتخاب هوشمند «%1$s» را برگزید (%2$d میلی‌ثانیه)</string>

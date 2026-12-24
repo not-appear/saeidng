@@ -234,6 +234,8 @@ fun MainScreen(
                 mainViewModel = mainViewModel,
                 groups = groups,
                 selectedGuid = selectedGuid,
+                selectedServerRemarks = uiState.selectedServerRemarks,
+                selectedSubscriptionRemarks = uiState.selectedSubscriptionRemarks,
                 locateTarget = uiState.locateTarget,
                 doubleColumnDisplay = doubleColumnDisplay,
                 searchQuery = searchQuery,
@@ -333,9 +335,18 @@ fun MainScreen(
                             )
                         }
 
+                        // SaeidNG: always-visible active-config bar under the group
+                        // tabs; tapping it jumps to the selected config's group and
+                        // row, see ActiveConfigBar.
+                        ActiveConfigBar(
+                            selectedServerRemarks = uiState.selectedServerRemarks,
+                            selectedSubscriptionRemarks = uiState.selectedSubscriptionRemarks,
+                            onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) }
+                        )
+
                         HorizontalPager(
                             state = pagerState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f),
                             userScrollEnabled = true,
                             beyondViewportPageCount = 1,
                             key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }

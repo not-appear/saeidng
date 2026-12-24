@@ -306,6 +306,29 @@ class MainViewModelServersChangedTest {
     }
 
     @Test
+    fun theActiveConfigNamesFollowTheSelection() = runBlocking {
+        // SaeidNG: the always-visible active-config bar names the selected config
+        // and its subscription from the UI state, so every selection path must
+        // refresh those names, and losing the selection must clear them rather
+        // than leave a stale name on the bar.
+        val source = FakeSource()
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        assertEquals("a", viewModel.uiState.value.selectedServerRemarks)
+        assertEquals("Sub", viewModel.uiState.value.selectedSubscriptionRemarks)
+
+        viewModel.updateSelectedGuid("b")
+        assertEquals("b", viewModel.uiState.value.selectedServerRemarks)
+        assertEquals("Sub", viewModel.uiState.value.selectedSubscriptionRemarks)
+
+        source.selectedGuid = null
+        viewModel.refreshSelectedGuid()
+        assertNull(viewModel.uiState.value.selectedServerRemarks)
+        assertNull(viewModel.uiState.value.selectedSubscriptionRemarks)
+    }
+
+    @Test
     fun aMoveIsShownAtOnceAndStoredByTheTwoGuids() = runBlocking {
         val source = FakeSource()
         source.serverGuids = listOf("a", "b", "c")

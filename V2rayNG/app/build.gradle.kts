@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 779
-        // SaeidNG: rebased onto PattNG 2.4.7-P85 (core a1798deb); legacy outbound flattening kept for Hiddify Custom configs.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.1"
+        versionCode = 780
+        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); always-visible active-config bar added.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.2"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
