@@ -195,14 +195,25 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
         withContext(Dispatchers.IO) { MmkvManager.decodeSubscriptionCategories() }
 
     // A refusal is logged by MmkvManager.trySetSubscriptionCategory.
+    // SaeidNG: the category decides where the tab stands, so the main screen
+    // sets its tabs up again on return, in the new order.
     override suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean =
-        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategory(subId, category) }
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySetSubscriptionCategory(subId, category).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
 
     override suspend fun createCategory(name: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryCreateSubscriptionCategory(name) }
 
+    // SaeidNG: the category order is the top tab order; see setSubscriptionCategory.
     override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
-        withContext(Dispatchers.IO) { MmkvManager.trySaveSubscriptionCategoryOrder(categories) }
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySaveSubscriptionCategoryOrder(categories).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
 
     override suspend fun loadHiddenCategories(): List<String> =
         withContext(Dispatchers.IO) { MmkvManager.decodeHiddenSubscriptionCategories() }
@@ -219,8 +230,13 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
     override suspend fun renameCategory(old: String, new: String): Boolean =
         withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }
 
+    // SaeidNG: its subscriptions become uncategorized and their tabs move to the end.
     override suspend fun deleteCategory(name: String): Boolean =
-        withContext(Dispatchers.IO) { MmkvManager.tryDeleteSubscriptionCategory(name) }
+        withContext(Dispatchers.IO) {
+            MmkvManager.tryDeleteSubscriptionCategory(name).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
 
     // The main screen sets its groups up again on this message, as after an update, see MainViewModel.
     override fun announceGroupsChanged() {

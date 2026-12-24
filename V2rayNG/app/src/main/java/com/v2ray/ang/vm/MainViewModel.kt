@@ -815,7 +815,11 @@ class MainViewModel(
                 }
                 // SaeidNG: subscriptions in a hidden category get no top tab; they stay in
                 // the subscription list, and a selected config among them keeps working
-                // (the active-config bar reads its names from storage, see below).
+                // (the active-config bar reads its names from storage, see below). The
+                // category order drives the tab order (first category's subscriptions
+                // first, uncategorized last, "All" at the front), so reordering
+                // categories or changing a subscription's category reorders the tabs
+                // on the refresh that follows, with the selected group kept by id.
                 // SaeidNG: favorites first, re-matched after any update that
                 // replaced their guids; the virtual Favorites tab stands at
                 // the top alongside the groups, even while still empty, so
@@ -829,7 +833,8 @@ class MainViewModel(
                         remarks = dataSource.getFavoritesGroupName(),
                         serverCount = favoriteGuids.size,
                     )
-                ) + SubscriptionCategories.visibleSubscriptions(
+                ) + SubscriptionCategories.tabSubscriptions(
+                    dataSource.getSubscriptionCategories(),
                     getSubscriptions(),
                     dataSource.getHiddenSubscriptionCategories()
                 ).map {

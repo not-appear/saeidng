@@ -198,6 +198,12 @@ fun SubSettingScreen(
         SubscriptionCategories.group(categories, subscriptions)
             .associate { it.category to it.subscriptions.size }
     }
+    // SaeidNG: the first and last subscription of each category in the whole list (not
+    // only the ones a search shows), for the row menu's Move to top/bottom at the ends.
+    val categoryEdges = remember(subscriptions) {
+        subscriptions.groupBy { SubscriptionCategories.normalize(it.subscription.category) }
+            .mapValues { (_, peers) -> peers.first().guid to peers.last().guid }
+    }
 
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -346,7 +352,14 @@ fun SubSettingScreen(
                                         } else null,
                                         onMoveDown = if (indexInSection < section.subscriptions.lastIndex) {
                                             { viewModel.moveById(subCache.guid, section.subscriptions[indexInSection + 1].guid) }
-                                        } else null
+                                        } else null,
+                                        // Top/bottom of the whole category, even while searching.
+                                        onMoveToTop = categoryEdges[section.category]?.first
+                                            ?.takeIf { it != subCache.guid }
+                                            ?.let { { viewModel.moveWithinCategoryToEdge(subCache.guid, top = true) } },
+                                        onMoveToBottom = categoryEdges[section.category]?.second
+                                            ?.takeIf { it != subCache.guid }
+                                            ?.let { { viewModel.moveWithinCategoryToEdge(subCache.guid, top = false) } }
                                     )
                                 }
                                 ItemDivider()
@@ -625,7 +638,9 @@ private fun SubscriptionRow(
     onEnabledChange: (Boolean) -> Unit,
     onCategoryClick: () -> Unit,
     onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?
+    onMoveDown: (() -> Unit)?,
+    onMoveToTop: (() -> Unit)?,
+    onMoveToBottom: (() -> Unit)?
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Column(
@@ -658,7 +673,7 @@ private fun SubscriptionRow(
                 }
                 // SaeidNG: the subscription's category, tap to change it. The chip says so
                 // ("Category: X" / "Set category", with a dropdown mark), and the row's
-                // overflow menu beside it repeats Set category with Move up/down, so neither
+                // overflow menu beside it repeats Set category with the Move actions, so neither
                 // depends on guessing that the chip (or a long-press drag) does it.
                 Spacer(modifier = Modifier.height(6.dp))
                 val category = subCache.subscription.category
@@ -707,6 +722,14 @@ private fun SubscriptionRow(
                                 }
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_to_top)) },
+                                enabled = onMoveToTop != null,
+                                onClick = {
+                                    showMenu = false
+                                    onMoveToTop?.invoke()
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_move_up)) },
                                 enabled = onMoveUp != null,
                                 onClick = {
@@ -720,6 +743,14 @@ private fun SubscriptionRow(
                                 onClick = {
                                     showMenu = false
                                     onMoveDown?.invoke()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_to_bottom)) },
+                                enabled = onMoveToBottom != null,
+                                onClick = {
+                                    showMenu = false
+                                    onMoveToBottom?.invoke()
                                 }
                             )
                         }

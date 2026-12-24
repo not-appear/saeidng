@@ -508,6 +508,55 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_tabOrderFollowsCategoryOrderWithUncategorizedLastAndHiddenExcluded() {
+        // Stored (SUB_IDS) order interleaves the categories; the tabs must not.
+        val subs = listOf(
+            sub("", "All"),
+            sub("host1", "host one", category = "My Host"),
+            sub("cf1", "cf one", category = "Cloudflare Subs"),
+            sub("free1", "free one", category = "Free Subs"),
+            sub("cf2", "cf two", category = "Cloudflare Subs"),
+            sub("host2", "host two", category = "My Host"),
+            sub("plain", "plain"),
+            sub("suspended", "suspended", category = "Suspended CF Subs"),
+            sub("restored", "restored", category = "Restored Only"),
+        )
+        val categories = listOf("Cloudflare Subs", "My Host", "Empty", "Free Subs", "Suspended CF Subs")
+        // "All" keeps the front, then each category's subscriptions in stored
+        // order, a category found only on a subscription after the created
+        // ones, uncategorized last; the hidden category and the empty one
+        // contribute no tab.
+        assertEquals(
+            listOf("", "cf1", "cf2", "host1", "host2", "free1", "restored", "plain"),
+            SubscriptionCategories.tabSubscriptions(categories, subs, listOf("Suspended CF Subs"))
+                .map { it.guid }
+        )
+        // Reordering the categories reorders the tabs the same way.
+        val reordered = SubscriptionCategories.move(categories, "My Host", -1)
+        assertEquals(
+            listOf("", "host1", "host2", "cf1", "cf2", "free1", "restored", "plain"),
+            SubscriptionCategories.tabSubscriptions(reordered, subs, listOf("Suspended CF Subs"))
+                .map { it.guid }
+        )
+        // Changing a subscription's category moves its tab into that
+        // category's block, at its stored-order place inside the block.
+        val recategorized = subs.map {
+            if (it.guid == "cf1") it.copy(subscription = it.subscription.copy(category = "Free Subs")) else it
+        }
+        assertEquals(
+            listOf("", "cf2", "host1", "host2", "cf1", "free1", "restored", "plain"),
+            SubscriptionCategories.tabSubscriptions(categories, recategorized, listOf("Suspended CF Subs"))
+                .map { it.guid }
+        )
+        // Without "All" and without categories, the stored order stands.
+        assertEquals(
+            listOf("host1", "cf1"),
+            SubscriptionCategories.tabSubscriptions(emptyList(), subs.subList(1, 3), emptyList())
+                .map { it.guid }
+        )
+    }
+
+    @Test
     fun categories_collapsedStateRoundtripsIncludingUncategorized() {
         var collapsed = SubscriptionCategories.withCollapsed(emptyList(), "Free Subs", collapse = true)
         collapsed = SubscriptionCategories.withCollapsed(collapsed, null, collapse = true)
