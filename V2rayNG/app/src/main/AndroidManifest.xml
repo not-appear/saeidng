@@ -183,6 +183,9 @@
             android:name=".ui.mobile.DiagnosticsActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.mobile.SpeedTestActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.mobile.RoutingSettingActivity"
             android:exported="false" />
         <activity

@@ -45,6 +45,8 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     // SaeidNG: ported from SaeidN.
     Diagnostics(R.string.menu_diagnostics),
     SmartSelect(R.string.menu_smart_select),
+    // SaeidNG: in-app speed test through a config's own tunnel.
+    SpeedTest(R.string.menu_speed_test),
     IranPresetToggle(R.string.menu_iran_preset_toggle),
     UpdateSubscriptions(R.string.title_sub_update),
     UpdateSubscriptionsMore(R.string.title_sub_update_more)
