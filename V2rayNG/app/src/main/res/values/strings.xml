@@ -999,13 +999,13 @@
     <string name="menu_speed_test">Speed test</string>
     <string name="speed_test_title">Speed test</string>
     <string name="speed_test_mode_single">Single</string>
-    <string name="speed_test_mode_subscription">Whole sub</string>
+    <string name="speed_test_mode_subscription">All sub</string>
     <string name="speed_test_mode_selected">Selected</string>
-    <string name="speed_test_source">Subscription</string>
+    <string name="speed_test_source">Sub</string>
     <string name="speed_test_search">Search configs</string>
     <string name="speed_test_select_all">Select all shown</string>
     <string name="speed_test_clear_selection">Clear selection</string>
-    <string name="speed_test_list_capped">Showing the first %1$d configs of %2$d. Search to narrow the list; “Whole subscription” still tests all of them.</string>
+    <string name="speed_test_list_capped">Showing the first %1$d configs of %2$d. Search to narrow the list; “All sub” still tests all of them.</string>
     <string name="speed_test_no_configs">No configs here.</string>
     <string name="speed_test_start">Start speed test</string>
     <string name="speed_test_confirm_title">Start speed test?</string>
@@ -1018,11 +1018,12 @@
     <string name="speed_test_done">Done: %1$d config(s) tested.</string>
     <string name="speed_test_history">History</string>
     <string name="speed_test_history_empty">No speed test results yet.</string>
-    <string name="speed_test_sort_newest">Newest first</string>
+    <string name="speed_test_sort_newest">Newest</string>
     <string name="speed_test_sort_download">Fastest download</string>
     <string name="speed_test_sort_upload">Fastest upload</string>
     <string name="speed_test_sort_ping">Lowest ping</string>
-    <string name="speed_test_clear_history">Clear history</string>
+    <string name="speed_test_clear_history">Clear</string>
+    <string name="speed_test_clear_history_title">Clear history</string>
     <string name="speed_test_clear_history_confirm">Delete all saved speed test results?</string>
     <string name="speed_test_result_line">↓ %1$s Mbps · ↑ %2$s Mbps · Ping %3$s ms</string>
     <string name="speed_test_go">GO</string>
@@ -1038,10 +1039,14 @@
     <string name="speed_test_score">Score %1$d</string>
     <string name="speed_test_sort_best">Best overall</string>
     <string name="speed_test_score_formula">Score: 55% download + 30% upload (log-scaled to 500 Mbps) + 15% ping quality. Failed tests come last.</string>
-    <string name="speed_test_network_all">All networks</string>
+    <string name="speed_test_network_all">All nets</string>
     <string name="speed_test_network_unknown">Unknown network</string>
     <string name="speed_test_history_for_config">Speed test history</string>
     <string name="speed_test_history_filtered">History for %1$s</string>
     <string name="speed_test_badge">Speed</string>
     <string name="acc_speed_test_history">Has speed test history</string>
+    <string name="speed_test_wifi_name_title">Record the Wi-Fi name?</string>
+    <string name="speed_test_wifi_name_body">Android only shows the Wi-Fi name (SSID) with the Location permission. Allow it and each result records which Wi-Fi it was measured on; decline and results just say “Wi-Fi”. The name is stored only in the result history on this device.</string>
+    <string name="speed_test_wifi_name_allow">Allow</string>
+    <string name="speed_test_wifi_name_skip">Not now</string>
 </resources>
