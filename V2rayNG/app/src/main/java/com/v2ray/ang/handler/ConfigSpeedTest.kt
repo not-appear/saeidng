@@ -549,36 +549,38 @@ class SpeedTestRunner(private val context: Context) {
                 else "Tunnel did not reach any speed test server",
             )
         }
-        onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, ping))
+        val chosenProvider = provider
+        val chosenPing = ping
+        onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, chosenPing))
 
         val download = transferPhase(
             phase = ConfigSpeedTest.Phase.DOWNLOAD,
             seconds = ConfigSpeedTest.DOWNLOAD_SECONDS,
             maxBytes = ConfigSpeedTest.DOWNLOAD_MAX_BYTES,
-            ping = ping,
+            ping = chosenPing,
             onProgress = onProgress,
         ) { counter, deadline ->
-            downloadStreams(proxy, provider, counter, deadline)
+            downloadStreams(proxy, chosenProvider, counter, deadline)
         }
-        if (cancelled.get()) return stoppedEntry(base, exitInfo, ping, download, null)
+        if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, null)
 
         val upload = transferPhase(
             phase = ConfigSpeedTest.Phase.UPLOAD,
             seconds = ConfigSpeedTest.UPLOAD_SECONDS,
             maxBytes = ConfigSpeedTest.UPLOAD_MAX_BYTES,
-            ping = ping,
+            ping = chosenPing,
             onProgress = onProgress,
         ) { counter, deadline ->
-            uploadStreams(proxy, provider, counter, deadline)
+            uploadStreams(proxy, chosenProvider, counter, deadline)
         }
-        if (cancelled.get()) return stoppedEntry(base, exitInfo, ping, download, upload)
+        if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, upload)
 
         val errors = listOfNotNull(
             if (download.mbps == null) "Download failed" else null,
             if (upload.mbps == null) "Upload failed" else null,
         )
         return base.copy(
-            pingMs = ping,
+            pingMs = chosenPing,
             downloadMbps = download.mbps,
             uploadMbps = upload.mbps,
             exitIp = exitInfo?.ip,
