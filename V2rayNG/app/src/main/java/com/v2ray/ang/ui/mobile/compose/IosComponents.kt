@@ -577,6 +577,7 @@ fun IosServerRow(
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
     hasSpeedTestHistory: Boolean = false,
+    speedTestScore: Int? = null,
     onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -636,7 +637,7 @@ fun IosServerRow(
                 Spacer(modifier = Modifier.width(6.dp))
             }
             if (hasSpeedTestHistory) {
-                SpeedHistoryBadge()
+                SpeedHistoryBadge(speedTestScore)
                 Spacer(modifier = Modifier.width(4.dp))
             }
             if (testResult.isNotEmpty()) {
@@ -721,6 +722,7 @@ fun IosServerGridCell(
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
     hasSpeedTestHistory: Boolean = false,
+    speedTestScore: Int? = null,
     onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -762,7 +764,7 @@ fun IosServerGridCell(
                 Spacer(modifier = Modifier.width(4.dp))
             }
             if (hasSpeedTestHistory) {
-                SpeedHistoryBadge()
+                SpeedHistoryBadge(speedTestScore)
                 Spacer(modifier = Modifier.width(4.dp))
             }
             FavoriteStarButton(

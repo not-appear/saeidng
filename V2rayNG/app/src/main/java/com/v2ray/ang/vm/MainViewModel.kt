@@ -763,6 +763,10 @@ class MainViewModel(
         } else {
             emptyMap()
         }
+        val speedTestedGuids =
+            com.v2ray.ang.handler.ConfigSpeedTest.storedGuidsWithHistory()
+        val speedTestScores =
+            com.v2ray.ang.handler.ConfigSpeedTest.storedBestScores()
         return servers.map { server ->
             buildServerRowUiModel(
                 server = server,
@@ -770,8 +774,8 @@ class MainViewModel(
                 aetherProtocolLabel = aetherProtocolLabel,
                 isFavorite = server.guid in favoriteGuidSet,
                 // SaeidNG: mark configs that already have speed-test history.
-                hasSpeedTestHistory = server.guid in
-                    com.v2ray.ang.handler.ConfigSpeedTest.storedGuidsWithHistory(),
+                hasSpeedTestHistory = server.guid in speedTestedGuids,
+                speedTestScore = speedTestScores[server.guid],
             )
         }
     }
