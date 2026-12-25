@@ -195,6 +195,17 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
             MainDestination.Diagnostics -> Intent(this, com.v2ray.ang.ui.mobile.DiagnosticsActivity::class.java)
+            // SaeidNG: the speed test starts from the group and config on
+            // screen, so testing what he is looking at is one tap.
+            MainDestination.SpeedTest -> Intent(
+                this, com.v2ray.ang.ui.mobile.SpeedTestActivity::class.java
+            ).putExtra(
+                com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GROUP_ID,
+                mainViewModel.uiState.value.selectedGroupId
+            ).putExtra(
+                com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GUID,
+                mainViewModel.uiState.value.selectedGuid
+            )
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)

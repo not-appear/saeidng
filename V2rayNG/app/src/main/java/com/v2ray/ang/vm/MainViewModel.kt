@@ -827,21 +827,27 @@ class MainViewModel(
                 // resolved favorites only.
                 val favoriteGuids = dataSource.getFavoriteGuids()
                 favoriteGuidSet = favoriteGuids.toSet()
+                val tabSubscriptions = SubscriptionCategories.tabSubscriptions(
+                    dataSource.getSubscriptionCategories(),
+                    getSubscriptions(),
+                    dataSource.getHiddenSubscriptionCategories()
+                )
+                // SaeidNG: alternating light/dark shade per category along
+                // the tab bar, so each category's subscriptions read as one
+                // block; Favorites and "All" carry no shade (-1).
+                val tabShades = SubscriptionCategories.tabCategoryShades(tabSubscriptions)
                 val groups = listOf(
                     GroupMapItem(
                         id = AppConfig.FAVORITES_GROUP_ID,
                         remarks = dataSource.getFavoritesGroupName(),
                         serverCount = favoriteGuids.size,
                     )
-                ) + SubscriptionCategories.tabSubscriptions(
-                    dataSource.getSubscriptionCategories(),
-                    getSubscriptions(),
-                    dataSource.getHiddenSubscriptionCategories()
-                ).map {
+                ) + tabSubscriptions.mapIndexed { index, subscription ->
                     GroupMapItem(
-                        id = it.guid,
-                        remarks = it.subscription.remarks,
-                        serverCount = dataSource.getServerCount(it.guid),
+                        id = subscription.guid,
+                        remarks = subscription.subscription.remarks,
+                        serverCount = dataSource.getServerCount(subscription.guid),
+                        categoryShade = tabShades.getOrElse(index) { -1 },
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)

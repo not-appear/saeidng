@@ -95,7 +95,14 @@ private fun TvGroupTabItem(
     else "${group.remarks} (${count})"
 
     val indicatorColor = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+    // SaeidNG: the alternating category shade, as on the phone's tab bar.
+    val shadeColor = if (group.categoryShade == 1) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    } else {
+        androidx.compose.ui.graphics.Color.Transparent
+    }
     Box(Modifier
+        .background(shadeColor)
         .widthIn(min = 56.dp)
         .drawWithContent {
             drawContent()

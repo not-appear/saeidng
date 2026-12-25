@@ -211,6 +211,7 @@ fun MainScreen(
             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
             MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+            MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
             MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
@@ -302,6 +303,7 @@ fun MainScreen(
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
                             MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
                             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+                            MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
                             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
                             MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
