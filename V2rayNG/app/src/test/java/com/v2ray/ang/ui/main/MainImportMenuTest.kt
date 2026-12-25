@@ -45,6 +45,7 @@ class MainImportMenuTest {
     fun complexMoreMenuRetainsManagementActions() {
         val expected = listOf(
             ServerMenuAction.ShareFullContent,
+            ServerMenuAction.SpeedTest,
             ServerMenuAction.Edit,
             ServerMenuAction.Delete,
         )
