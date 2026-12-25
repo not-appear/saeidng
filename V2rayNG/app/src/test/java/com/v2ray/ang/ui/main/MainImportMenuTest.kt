@@ -46,6 +46,7 @@ class MainImportMenuTest {
         val expected = listOf(
             ServerMenuAction.ShareFullContent,
             ServerMenuAction.SpeedTest,
+            ServerMenuAction.SpeedTestHistory,
             ServerMenuAction.Edit,
             ServerMenuAction.Delete,
         )

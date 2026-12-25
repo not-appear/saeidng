@@ -126,16 +126,20 @@ class ConfigSpeedTestTest {
 
     @Test
     fun rateStable_settledRateStopsEarly() {
-        // Steady 2 MB/s for two seconds: settled.
+        // Steady 2 MB/s for three seconds: settled.
         val steady = listOf(
             0L to 0L, 500L to 1_000_000L, 1_000L to 2_000_000L,
             1_500L to 3_000_000L, 2_000L to 4_000_000L,
+            2_500L to 5_000_000L, 3_000L to 6_000_000L,
         )
         assertTrue(ConfigSpeedTest.rateStable(steady))
+        // The same steady rate at two seconds is too early to stop now.
+        assertFalse(ConfigSpeedTest.rateStable(steady.take(5)))
         // Still ramping: last second far faster than the one before.
         val ramping = listOf(
             0L to 0L, 500L to 100_000L, 1_000L to 300_000L,
             1_500L to 1_500_000L, 2_000L to 4_000_000L,
+            2_500L to 4_500_000L, 3_000L to 8_000_000L,
         )
         assertFalse(ConfigSpeedTest.rateStable(ramping))
         // Too early / too little moved, however steady.
@@ -170,6 +174,7 @@ class ConfigSpeedTestTest {
         download: Double?,
         upload: Double?,
         ping: Double?,
+        connectedNetwork: String? = null,
     ) = ConfigSpeedTest.Entry(
         id = id,
         guid = "guid-$id",
@@ -190,12 +195,13 @@ class ConfigSpeedTestTest {
         downloadBytes = 20_000_000,
         uploadBytes = 8_000_000,
         error = if (download == null) "Tunnel did not reach the speed test server" else null,
+        connectedNetwork = connectedNetwork,
     )
 
     @Test
     fun history_roundtripsThroughTheStoredForm() {
         val history = listOf(
-            entry("a", 1_700_000_000_000, 42.5, 12.25, 98.0),
+            entry("a", 1_700_000_000_000, 42.5, 12.25, 98.0, connectedNetwork = "Wi-Fi · Home"),
             entry("b", 1_700_000_100_000, null, null, null),
         )
         val restored = ConfigSpeedTest.parseHistory(ConfigSpeedTest.serializeHistory(history))
@@ -226,6 +232,98 @@ class ConfigSpeedTestTest {
         assertEquals(
             listOf("fast", "slow", "dead"),
             ConfigSpeedTest.sorted(history, ConfigSpeedTest.Sort.PING).map { it.id },
+        )
+    }
+
+    @Test
+    fun score_weightsDownloadUploadAndPingWithFailuresLast() {
+        val balanced = entry("balanced", 100, 50.0, 20.0, 50.0)
+        val downloadOnly = entry("dl", 200, 50.0, null, 50.0)
+        val slowPing = entry("ping", 300, 50.0, 20.0, 900.0)
+        val failed = entry("dead", 400, null, null, null)
+        // 55% ln(51)/ln(501) + 30% ln(21)/ln(501) + 15% 1/1.5, times 100.
+        assertEquals(59.6, ConfigSpeedTest.score(balanced)!!, 0.2)
+        assertTrue(ConfigSpeedTest.score(balanced)!! > ConfigSpeedTest.score(downloadOnly)!!)
+        assertTrue(ConfigSpeedTest.score(balanced)!! > ConfigSpeedTest.score(slowPing)!!)
+        assertNull(ConfigSpeedTest.score(failed))
+        // Log scale: 5 -> 50 Mbps gains far more than 200 -> 500.
+        val lowGain = ConfigSpeedTest.score(entry("a", 1, 50.0, 0.0, 0.0))!! -
+            ConfigSpeedTest.score(entry("b", 1, 5.0, 0.0, 0.0))!!
+        val highGain = ConfigSpeedTest.score(entry("c", 1, 500.0, 0.0, 0.0))!! -
+            ConfigSpeedTest.score(entry("d", 1, 200.0, 0.0, 0.0))!!
+        assertTrue(lowGain > highGain * 2)
+        assertEquals(
+            listOf("balanced", "ping", "dl", "dead"),
+            ConfigSpeedTest.sorted(
+                listOf(failed, downloadOnly, slowPing, balanced),
+                ConfigSpeedTest.Sort.BEST,
+            ).map { it.id },
+        )
+    }
+
+    @Test
+    fun networkLabel_degradesWithoutPermissions() {
+        assertEquals(
+            "Wi-Fi · Home",
+            ConfigSpeedTest.networkLabel("wifi", "\"Home\"", null, null),
+        )
+        assertEquals(
+            "Wi-Fi",
+            ConfigSpeedTest.networkLabel("wifi", "<unknown ssid>", null, null),
+        )
+        assertEquals(
+            "Irancell · LTE",
+            ConfigSpeedTest.networkLabel("cellular", null, "Irancell", "LTE"),
+        )
+        assertEquals(
+            "Mobile · 5G",
+            ConfigSpeedTest.networkLabel("cellular", null, null, "5G"),
+        )
+        assertEquals(
+            "Mobile",
+            ConfigSpeedTest.networkLabel("cellular", null, " ", null),
+        )
+        assertEquals(
+            "Ethernet",
+            ConfigSpeedTest.networkLabel("ethernet", null, null, null),
+        )
+        assertEquals(
+            "Unknown",
+            ConfigSpeedTest.networkLabel(null, null, null, null),
+        )
+        assertEquals(
+            "Unknown",
+            ConfigSpeedTest.networkLabel("vpn", null, null, null),
+        )
+    }
+
+    @Test
+    fun history_filtersByNetworkAndConfig() {
+        val history = listOf(
+            entry("a", 300, 10.0, 5.0, 100.0, connectedNetwork = "Wi-Fi"),
+            entry("b", 200, 20.0, 5.0, 100.0, connectedNetwork = "Irancell · LTE"),
+            entry("c", 100, 30.0, 5.0, 100.0),
+        )
+        assertEquals(
+            listOf("Irancell · LTE", "Unknown", "Wi-Fi"),
+            ConfigSpeedTest.historyNetworks(history),
+        )
+        assertEquals(
+            listOf("b"),
+            ConfigSpeedTest.filterByNetwork(history, "Irancell · LTE").map { it.id },
+        )
+        assertEquals(
+            listOf("c"),
+            ConfigSpeedTest.filterByNetwork(history, "Unknown").map { it.id },
+        )
+        assertEquals(3, ConfigSpeedTest.filterByNetwork(history, null).size)
+        assertEquals(
+            listOf("a"),
+            ConfigSpeedTest.historyForGuid(history, "guid-a").map { it.id },
+        )
+        assertEquals(
+            setOf("guid-a", "guid-b", "guid-c"),
+            ConfigSpeedTest.guidsWithHistory(history),
         )
     }
 

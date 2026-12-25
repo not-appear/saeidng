@@ -62,6 +62,8 @@ internal enum class ServerMenuAction(
     ShareFullContent(R.string.share_method_full_content, isShareAction = true, supportsComplexProfiles = true),
     // SaeidNG: speed test from the config's own row menu.
     SpeedTest(R.string.menu_speed_test, isShareAction = false, supportsComplexProfiles = true),
+    // SaeidNG: this config's speed-test history, from the same menu.
+    SpeedTestHistory(R.string.speed_test_history_for_config, isShareAction = false, supportsComplexProfiles = true),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -130,6 +132,7 @@ internal fun ServerMenuAction.dispatch(guid: String, profile: ProfileItem, onAct
         ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
         ServerMenuAction.SpeedTest -> onAction(MainAction.SpeedTestServer(guid))
+        ServerMenuAction.SpeedTestHistory -> onAction(MainAction.SpeedTestHistoryServer(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }
