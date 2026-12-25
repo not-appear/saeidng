@@ -96,6 +96,8 @@ internal data class ServerRowUiModel(
     val isFavorite: Boolean = false,
     /** SaeidNG: whether the config already has speed-test history. */
     val hasSpeedTestHistory: Boolean = false,
+    /** SaeidNG: the config's best speed-test total score, for its badge. */
+    val speedTestScore: Int? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -126,6 +128,7 @@ internal fun buildServerRowUiModel(
     aetherProtocolLabel: (AetherProtocol) -> String = AetherProtocol::name,
     isFavorite: Boolean = false,
     hasSpeedTestHistory: Boolean = false,
+    speedTestScore: Int? = null,
 ): ServerRowUiModel {
     val profile = server.profile
     return ServerRowUiModel(
@@ -139,6 +142,7 @@ internal fun buildServerRowUiModel(
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
         isFavorite = isFavorite,
         hasSpeedTestHistory = hasSpeedTestHistory,
+        speedTestScore = speedTestScore,
     )
 }
 
@@ -330,6 +334,7 @@ private fun ServerListPage(
                         onMore = { actions.more(row.guid, row.profile) },
                         isFavorite = row.isFavorite,
                         hasSpeedTestHistory = row.hasSpeedTestHistory,
+                        speedTestScore = row.speedTestScore,
                         onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
@@ -396,6 +401,7 @@ private fun ServerListPage(
                         onMore = { actions.more(row.guid, row.profile) },
                         isFavorite = row.isFavorite,
                         hasSpeedTestHistory = row.hasSpeedTestHistory,
+                        speedTestScore = row.speedTestScore,
                         onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
@@ -723,7 +729,7 @@ private fun ServerListItem(
                 )
                 if (row.hasSpeedTestHistory) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    SpeedHistoryBadge()
+                    SpeedHistoryBadge(row.speedTestScore)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
