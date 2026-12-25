@@ -489,6 +489,16 @@
     <string name="update_now">اکنون به روز رسانی کنید</string>
     <string name="update_check_pre_release">بررسی نسخه پیش از انتشار</string>
     <string name="update_checking_for_update">در حال بررسی برای به‌روزرسانی…</string>
+    <string name="update_downloading">در حال دانلود نسخه %s…</string>
+    <string name="update_download_progress">٪%1$d · %2$d از %3$d مگابایت</string>
+    <string name="update_ready_to_install">به‌روزرسانی دانلود شد</string>
+    <string name="update_install_hint">روی نصب بزنید و در نصب‌کننده اندروید تأیید کنید. برنامه پس از به‌روزرسانی دوباره باز می‌شود.</string>
+    <string name="update_install">نصب</string>
+    <string name="update_download_failed">دانلود به‌روزرسانی ناموفق بود</string>
+    <string name="update_retry">تلاش دوباره</string>
+    <string name="update_allow_installs">اجازه نصب به‌روزرسانی را به SaeidNG بدهید، بعد دوباره روی نصب بزنید</string>
+    <string name="update_installed_title">SaeidNG به‌روز شد</string>
+    <string name="update_installed_text">برای باز کردن نسخه جدید بزنید</string>
 
     <string name="title_policy_group_type">نوع گروه خط مشی</string>
     <string name="title_policy_group_subscription_id">از گروه اشتراک</string>
