@@ -991,9 +991,9 @@
     <string name="menu_speed_test">تست سرعت</string>
     <string name="speed_test_title">تست سرعت</string>
     <string name="speed_test_mode_single">تکی</string>
-    <string name="speed_test_mode_subscription">کل اشتراک</string>
+    <string name="speed_test_mode_subscription">همه ساب</string>
     <string name="speed_test_mode_selected">انتخابی</string>
-    <string name="speed_test_source">اشتراک</string>
+    <string name="speed_test_source">ساب</string>
     <string name="speed_test_search">جستجوی کانفیگ</string>
     <string name="speed_test_select_all">انتخاب همه نمایش‌داده‌شده‌ها</string>
     <string name="speed_test_clear_selection">پاک کردن انتخاب</string>
@@ -1010,11 +1010,12 @@
     <string name="speed_test_done">تمام شد: %1$d کانفیگ تست شد.</string>
     <string name="speed_test_history">تاریخچه</string>
     <string name="speed_test_history_empty">هنوز نتیجه تست سرعتی نیست.</string>
-    <string name="speed_test_sort_newest">جدیدترین اول</string>
+    <string name="speed_test_sort_newest">جدیدترین</string>
     <string name="speed_test_sort_download">سریع‌ترین دانلود</string>
     <string name="speed_test_sort_upload">سریع‌ترین آپلود</string>
     <string name="speed_test_sort_ping">کمترین پینگ</string>
-    <string name="speed_test_clear_history">پاک کردن تاریخچه</string>
+    <string name="speed_test_clear_history">پاک کن</string>
+    <string name="speed_test_clear_history_title">پاک کردن تاریخچه</string>
     <string name="speed_test_clear_history_confirm">همه نتایج ذخیره‌شده تست سرعت حذف شوند؟</string>
     <string name="speed_test_result_line">↓ %1$s Mbps · ↑ %2$s Mbps · پینگ %3$s ms</string>
     <string name="speed_test_go">شروع</string>
@@ -1030,10 +1031,14 @@
     <string name="speed_test_score">امتیاز %1$d</string>
     <string name="speed_test_sort_best">بهترین کلی</string>
     <string name="speed_test_score_formula">امتیاز: ۵۵٪ دانلود + ۳۰٪ آپلود (لگاریتمی تا 500 Mbps) + ۱۵٪ کیفیت پینگ. تست‌های ناموفق آخر می‌آیند.</string>
-    <string name="speed_test_network_all">همه شبکه‌ها</string>
+    <string name="speed_test_network_all">همه شبکه</string>
     <string name="speed_test_network_unknown">شبکه نامشخص</string>
     <string name="speed_test_history_for_config">تاریخچه تست سرعت</string>
     <string name="speed_test_history_filtered">تاریخچه %1$s</string>
     <string name="speed_test_badge">سرعت</string>
     <string name="acc_speed_test_history">تاریخچه تست سرعت دارد</string>
+    <string name="speed_test_wifi_name_title">نام وای‌فای ثبت شود؟</string>
+    <string name="speed_test_wifi_name_body">اندروید نام وای‌فای (SSID) را فقط با اجازه Location نشان می‌دهد. اگر اجازه بدهید هر نتیجه ثبت می‌کند روی کدام وای‌فای اندازه‌گیری شده؛ اگر نه، نتیجه فقط «Wi-Fi» می‌گوید. نام فقط در تاریخچه نتایج روی همین دستگاه ذخیره می‌شود.</string>
+    <string name="speed_test_wifi_name_allow">اجازه بده</string>
+    <string name="speed_test_wifi_name_skip">الان نه</string>
 </resources>
