@@ -48,7 +48,6 @@ import com.v2ray.ang.ui.tv.compose.dpadFocusOutline
 import com.v2ray.ang.ui.tv.compose.dpadLogicalHorizontalNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 import com.v2ray.ang.ui.tv.compose.requestFocusWhenReady
-import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.CheckUpdateViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,11 +62,7 @@ class TvCheckUpdateActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
-        TvCheckUpdateScreen(
-            viewModel = viewModel,
-            onBack = ::finish,
-            onOpenDownload = { Utils.openUri(this, it) }
-        )
+        TvCheckUpdateScreen(viewModel = viewModel, onBack = ::finish)
     }
 }
 
@@ -75,12 +70,13 @@ private enum class UpdateControl { Back, PreRelease, Check }
 
 @Composable
 private fun TvCheckUpdateScreen(
-    viewModel: CheckUpdateViewModel, onBack: () -> Unit, onOpenDownload: (String) -> Unit
+    viewModel: CheckUpdateViewModel, onBack: () -> Unit
 ) {
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val checkPreRelease by viewModel.checkPreRelease.collectAsStateWithLifecycle()
     val showDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val update = viewModel.updateResult.collectAsStateWithLifecycle().value
+    val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val version by produceState("", viewModel) { value = withContext(Dispatchers.IO) { viewModel.versionText } }
     val targets = remember { UpdateControl.entries.associateWith { FocusRequester() } }
     val back = targets.getValue(UpdateControl.Back)
@@ -151,14 +147,68 @@ private fun TvCheckUpdateScreen(
             if (version.isNotEmpty()) {
                 Text(version, Modifier.align(Alignment.CenterHorizontally).padding(16.dp), style = MaterialTheme.typography.bodySmall)
             }
+            when (val state = downloadState) {
+                is CheckUpdateViewModel.DownloadState.Downloading -> {
+                    Text(
+                        stringResource(R.string.update_downloading, update?.latestVersion ?: ""),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.progress.fraction },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    )
+                    Text(
+                        stringResource(
+                            R.string.update_download_progress,
+                            (state.progress.fraction * 100).toInt(),
+                            state.progress.downloadedBytes / (1024 * 1024),
+                            state.progress.totalBytes / (1024 * 1024)
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                    TvActionRow(stringResource(R.string.action_cancel)) { viewModel.cancelDownload() }
+                }
+                is CheckUpdateViewModel.DownloadState.Ready -> {
+                    Text(
+                        stringResource(R.string.update_ready_to_install),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                    TvActionRow(stringResource(R.string.update_install)) { viewModel.installDownloaded() }
+                }
+                is CheckUpdateViewModel.DownloadState.Failed -> {
+                    Text(
+                        stringResource(R.string.update_download_failed),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                    TvActionRow(stringResource(R.string.update_retry)) { viewModel.startDownload() }
+                }
+                CheckUpdateViewModel.DownloadState.Idle -> Unit
+            }
         }
     }
 
-    val url = update?.downloadUrl
-    if (showDialog && !url.isNullOrBlank()) {
+    if (showDialog && update != null) {
         TvReleaseNotesDialog(update, onDismiss = viewModel::dismissUpdateDialog) {
-            viewModel.dismissUpdateDialog()
-            onOpenDownload(url)
+            viewModel.startDownload()
         }
+    }
+}
+
+@Composable
+private fun TvActionRow(label: String, onClick: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(requester) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .dpadFocusOutline(requester)
+            .dpadClickable(onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
