@@ -978,17 +978,15 @@
     <!-- SaeidNG: in-app speed test -->
     <string name="menu_speed_test">تست سرعت</string>
     <string name="speed_test_title">تست سرعت</string>
-    <string name="speed_test_hint">سرعت دانلود، آپلود و پینگ را از داخل تونل خود هر کانفیگ می‌سنجد (چند ثانیه و چند مگابایت برای هر کانفیگ). اتصال فعال شما تغییر نمی‌کند.</string>
-    <string name="speed_test_mode_single">یک کانفیگ</string>
-    <string name="speed_test_mode_subscription">همه اشتراک</string>
-    <string name="speed_test_mode_selected">کانفیگ‌های انتخابی</string>
+    <string name="speed_test_mode_single">تکی</string>
+    <string name="speed_test_mode_subscription">کل اشتراک</string>
+    <string name="speed_test_mode_selected">انتخابی</string>
     <string name="speed_test_source">اشتراک</string>
     <string name="speed_test_search">جستجوی کانفیگ</string>
     <string name="speed_test_select_all">انتخاب همه نمایش‌داده‌شده‌ها</string>
     <string name="speed_test_clear_selection">پاک کردن انتخاب</string>
     <string name="speed_test_list_capped">%1$d کانفیگ اول از %2$d نمایش داده شده. برای محدود کردن فهرست جستجو کنید؛ «همه اشتراک» باز هم همه را تست می‌کند.</string>
     <string name="speed_test_no_configs">اینجا کانفیگی نیست.</string>
-    <string name="speed_test_estimate">%1$d کانفیگ · حداکثر حدود %2$s داده در مجموع (حداکثر %3$s برای هر کانفیگ) · حدود %4$s</string>
     <string name="speed_test_start">شروع تست سرعت</string>
     <string name="speed_test_confirm_title">تست سرعت شروع شود؟</string>
     <string name="speed_test_confirm_body">%1$d کانفیگ یکی‌یکی تست می‌شوند. این کار می‌تواند تا حدود %2$s داده مصرف کند و حدود %3$s طول بکشد. هر وقت بخواهید می‌توانید متوقفش کنید؛ نتایج تمام‌شده نگه داشته می‌شوند.</string>
@@ -1014,4 +1012,16 @@
     <string name="speed_test_mbps">Mbps</string>
     <string name="speed_test_ms">ms</string>
     <string name="speed_test_exit_line">خروجی: %1$s</string>
+    <string name="speed_test_stop">توقف</string>
+    <string name="speed_test_active">فعال</string>
+    <string name="speed_test_set_active">فعال کن</string>
+    <string name="speed_test_score">امتیاز %1$d</string>
+    <string name="speed_test_sort_best">بهترین کلی</string>
+    <string name="speed_test_score_formula">امتیاز: ۵۵٪ دانلود + ۳۰٪ آپلود (لگاریتمی تا 500 Mbps) + ۱۵٪ کیفیت پینگ. تست‌های ناموفق آخر می‌آیند.</string>
+    <string name="speed_test_network_all">همه شبکه‌ها</string>
+    <string name="speed_test_network_unknown">شبکه نامشخص</string>
+    <string name="speed_test_history_for_config">تاریخچه تست سرعت</string>
+    <string name="speed_test_history_filtered">تاریخچه %1$s</string>
+    <string name="speed_test_badge">سرعت</string>
+    <string name="acc_speed_test_history">تاریخچه تست سرعت دارد</string>
 </resources>
