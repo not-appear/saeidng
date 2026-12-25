@@ -45,10 +45,17 @@ import kotlin.random.Random
  * (UI) process's own Xray instance — the running VPN/proxy session lives
  * in the daemon process and is not touched, and the selected config does
  * not change. Plain HTTP requests through that inbound then measure
- * Cloudflare's public speed-test endpoints (speed.cloudflare.com, the
- * same ones its own test uses): `/meta` for the exit IP/ISP/country,
+ * public speed-test endpoints: Cloudflare first (speed.cloudflare.com,
+ * the same ones its own test uses: `/meta` for the exit IP/ISP/country,
  * `/__down?bytes=N` for download and ping, `/__up` for upload, spread
- * over the t0–t2 hosts so the parallel streams are separate connections.
+ * over the t0–t2 hosts), with LibreSpeed public servers as fallback —
+ * Cloudflare refuses its speed test (HTTP 403) to some exits, notably
+ * datacenter ones, which is exactly where many configs exit; the first
+ * provider whose ping answers measures the config. Requests carry a
+ * browser user-agent (and Cloudflare referer/origin) for the same
+ * reason: a non-browser agent is refused even where a browser is not.
+ * Payloads are small and adaptive: a phase stops early once its rate
+ * is stable, so a typical config costs a few MB and a few seconds.
  *
  * Aether configs (which need their own core running beside Xray) and
  * policy-group configs (a balancer, no single main outbound) are refused
@@ -106,17 +113,17 @@ object ConfigSpeedTest {
         val approxTotalSeconds: Long,
     )
 
-    const val DOWNLOAD_SECONDS = 4
-    const val UPLOAD_SECONDS = 4
-    const val DOWNLOAD_MAX_BYTES = 25_000_000L
-    const val UPLOAD_MAX_BYTES = 10_000_000L
+    const val DOWNLOAD_SECONDS = 3
+    const val UPLOAD_SECONDS = 3
+    const val DOWNLOAD_MAX_BYTES = 8_000_000L
+    const val UPLOAD_MAX_BYTES = 4_000_000L
     const val HISTORY_LIMIT = 500
 
     /** Ping/meta traffic is a few KB; the caps above are the real budget. */
     private const val MAX_BYTES_PER_CONFIG = DOWNLOAD_MAX_BYTES + UPLOAD_MAX_BYTES
 
     /** Ping + meta + the two phases + tunnel setup, when everything answers. */
-    private const val APPROX_SECONDS_PER_CONFIG = DOWNLOAD_SECONDS + UPLOAD_SECONDS + 3
+    private const val APPROX_SECONDS_PER_CONFIG = DOWNLOAD_SECONDS + UPLOAD_SECONDS + 2
 
     fun estimate(configCount: Int): Estimate {
         val count = configCount.coerceAtLeast(0)
@@ -336,6 +343,28 @@ object ConfigSpeedTest {
         return bytes * 8.0 / millis / 1_000.0
     }
 
+    /**
+     * Whether the rate has settled enough to stop a phase early: at
+     * least two seconds in and a megabyte moved, and the last second's
+     * rate within 15% of the second before it. Keeps a fast config
+     * from burning the whole byte cap for the same number.
+     */
+    fun rateStable(samples: List<Pair<Long, Long>>): Boolean {
+        if (samples.size < 4) return false
+        val sorted = samples.sortedBy { it.first }
+        val end = sorted.last()
+        if (end.first < 2_000 || end.second < 1_000_000) return false
+        fun bytesAt(millis: Long): Long? =
+            sorted.lastOrNull { it.first <= millis }?.second
+        val atMinus1 = bytesAt(end.first - 1_000) ?: return false
+        val atMinus2 = bytesAt(end.first - 2_000) ?: return false
+        val lastSecond = end.second - atMinus1
+        val before = atMinus1 - atMinus2
+        if (lastSecond <= 0 || before <= 0) return false
+        val ratio = lastSecond.toDouble() / before.toDouble()
+        return ratio in 0.85..1.15
+    }
+
     /** The median of ping samples in milliseconds; null when there are none. */
     fun pingMs(samples: List<Long>): Double? {
         if (samples.isEmpty()) return null
@@ -486,23 +515,38 @@ class SpeedTestRunner(private val context: Context) {
 
         onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, null))
         val exitInfo = fetchExitInfo(proxy)
-        val pingSamples = mutableListOf<Long>()
-        // One warm-up request (tunnel + TLS setup), then three timed ones.
-        repeat(4) { attempt ->
+        // The first provider whose ping answers measures this config.
+        // Cloudflare refuses some exits outright (403), so a refused
+        // ping there says nothing about the tunnel — try the next
+        // provider before calling the config dead. Exit info above
+        // already proved the tunnel itself works when it resolved.
+        var provider: Provider? = null
+        var ping: Double? = null
+        for (candidate in PROVIDERS) {
             if (cancelled.get()) return base.copy(error = STOPPED)
-            val started = System.nanoTime()
-            val ok = runCatching { fetchText(proxy, "$SPEED_HOST/__down?bytes=0") }.isSuccess
-            if (ok && attempt > 0) {
-                pingSamples += (System.nanoTime() - started) / 1_000_000
+            val pingSamples = mutableListOf<Long>()
+            // One warm-up request (tunnel + TLS setup), then three timed ones.
+            repeat(4) { attempt ->
+                if (cancelled.get()) return base.copy(error = STOPPED)
+                val started = System.nanoTime()
+                val ok = runCatching { fetchText(proxy, candidate.pingUrl) }.isSuccess
+                if (ok && attempt > 0) {
+                    pingSamples += (System.nanoTime() - started) / 1_000_000
+                }
             }
+            ping = ConfigSpeedTest.pingMs(pingSamples)
+            if (ping != null) {
+                provider = candidate
+                break
+            }
+            LogUtil.w(AppConfig.TAG, "SpeedTest: ${candidate.name} did not answer ping, trying next provider")
         }
-        val ping = ConfigSpeedTest.pingMs(pingSamples)
-        if (ping == null) {
+        if (ping == null || provider == null) {
             return base.copy(
                 exitIp = exitInfo?.ip, isp = exitInfo?.isp,
                 country = exitInfo?.country, city = exitInfo?.city,
                 error = if (cancelled.get()) STOPPED
-                else "Tunnel did not reach the speed test server",
+                else "Tunnel did not reach any speed test server",
             )
         }
         onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, ping))
@@ -514,7 +558,7 @@ class SpeedTestRunner(private val context: Context) {
             ping = ping,
             onProgress = onProgress,
         ) { counter, deadline ->
-            downloadStreams(proxy, counter, deadline)
+            downloadStreams(proxy, provider, counter, deadline)
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, ping, download, null)
 
@@ -525,7 +569,7 @@ class SpeedTestRunner(private val context: Context) {
             ping = ping,
             onProgress = onProgress,
         ) { counter, deadline ->
-            uploadStreams(proxy, counter, deadline)
+            uploadStreams(proxy, provider, counter, deadline)
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, ping, download, upload)
 
@@ -594,7 +638,8 @@ class SpeedTestRunner(private val context: Context) {
                 ConfigSpeedTest.Progress(phase, ConfigSpeedTest.mbps(samples), ping)
             )
             if (cancelled.get() || counter.get() >= maxBytes ||
-                System.currentTimeMillis() >= deadline
+                System.currentTimeMillis() >= deadline ||
+                ConfigSpeedTest.rateStable(samples)
             ) {
                 // End blocking reads/writes at the deadline instead of
                 // waiting out a socket timeout past it.
@@ -607,15 +652,17 @@ class SpeedTestRunner(private val context: Context) {
         TransferResult(ConfigSpeedTest.mbps(samples), counter.get())
     }
 
-    private suspend fun downloadStreams(proxy: Proxy, counter: AtomicLong, deadline: Long) {
+    private suspend fun downloadStreams(
+        proxy: Proxy,
+        provider: Provider,
+        counter: AtomicLong,
+        deadline: Long,
+    ) {
         coroutineScope {
             (0 until DOWNLOAD_STREAMS).map { stream ->
                 async(Dispatchers.IO) {
                     runCatching {
-                        val connection = open(
-                            proxy,
-                            "https://t$stream.speed.cloudflare.com/__down?bytes=${ConfigSpeedTest.DOWNLOAD_MAX_BYTES}",
-                        )
+                        val connection = open(proxy, provider.downloadUrl(stream))
                         try {
                             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                                 throw IOException("HTTP ${connection.responseCode}")
@@ -640,7 +687,12 @@ class SpeedTestRunner(private val context: Context) {
         }
     }
 
-    private suspend fun uploadStreams(proxy: Proxy, counter: AtomicLong, deadline: Long) {
+    private suspend fun uploadStreams(
+        proxy: Proxy,
+        provider: Provider,
+        counter: AtomicLong,
+        deadline: Long,
+    ) {
         coroutineScope {
             (0 until UPLOAD_STREAMS).map { stream ->
                 async(Dispatchers.IO) {
@@ -657,10 +709,7 @@ class SpeedTestRunner(private val context: Context) {
                         )
                         val started = System.nanoTime()
                         val ok = runCatching {
-                            val connection = open(
-                                proxy,
-                                "https://t$stream.speed.cloudflare.com/__up?bytes=$size",
-                            )
+                            val connection = open(proxy, provider.uploadUrl(stream))
                             try {
                                 connection.requestMethod = "POST"
                                 connection.doOutput = true
@@ -726,7 +775,14 @@ class SpeedTestRunner(private val context: Context) {
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.useCaches = false
-        connection.setRequestProperty("User-Agent", "SaeidNG speed test")
+        // Browser agent + Cloudflare referer: Cloudflare's speed test
+        // refuses non-browser agents (403) even from exits it serves
+        // to a browser, which read as a dead tunnel.
+        connection.setRequestProperty("User-Agent", BROWSER_USER_AGENT)
+        if (url.contains("speed.cloudflare.com")) {
+            connection.setRequestProperty("Referer", "https://speed.cloudflare.com/")
+            connection.setRequestProperty("Origin", "https://speed.cloudflare.com")
+        }
         // Identity, so a compressed answer can never inflate the rate.
         connection.setRequestProperty("Accept-Encoding", "identity")
         activeConnections += connection
@@ -775,9 +831,55 @@ class SpeedTestRunner(private val context: Context) {
         )
     }
 
+    /** One speed-test service: ping, download and upload endpoints. */
+    private class Provider(
+        val name: String,
+        val pingUrl: String,
+        val downloadUrl: (Int) -> String,
+        val uploadUrl: (Int) -> String,
+    )
+
     companion object {
         const val STOPPED = "Stopped"
         private const val SPEED_HOST = "https://speed.cloudflare.com"
+        private const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/131.0 Mobile Safari/537.36"
+
+        /**
+         * Cloudflare first (anycast, nearest server), then two public
+         * LibreSpeed servers (Amsterdam and Atlanta, Clouvider) for
+         * exits Cloudflare refuses. LibreSpeed's garbage.php serves
+         * ckSize megabytes of incompressible data; empty.php takes the
+         * upload and answers the ping.
+         */
+        private val PROVIDERS = listOf(
+            Provider(
+                name = "Cloudflare",
+                pingUrl = "$SPEED_HOST/__down?bytes=0",
+                downloadUrl = { stream ->
+                    "https://t$stream.speed.cloudflare.com/__down" +
+                        "?bytes=${ConfigSpeedTest.DOWNLOAD_MAX_BYTES}"
+                },
+                uploadUrl = { stream -> "https://t$stream.speed.cloudflare.com/__up" },
+            ),
+            Provider(
+                name = "LibreSpeed Amsterdam",
+                pingUrl = "https://ams.speedtest.clouvider.net/backend/empty.php",
+                downloadUrl = {
+                    "https://ams.speedtest.clouvider.net/backend/garbage.php?ckSize=8"
+                },
+                uploadUrl = { "https://ams.speedtest.clouvider.net/backend/empty.php" },
+            ),
+            Provider(
+                name = "LibreSpeed Atlanta",
+                pingUrl = "https://atl.speedtest.clouvider.net/backend/empty.php",
+                downloadUrl = {
+                    "https://atl.speedtest.clouvider.net/backend/garbage.php?ckSize=8"
+                },
+                uploadUrl = { "https://atl.speedtest.clouvider.net/backend/empty.php" },
+            ),
+        )
         private const val DOWNLOAD_STREAMS = 3
         private const val UPLOAD_STREAMS = 2
         private const val BUFFER_BYTES = 64 * 1024
