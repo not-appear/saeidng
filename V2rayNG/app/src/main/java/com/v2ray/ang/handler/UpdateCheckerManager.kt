@@ -62,13 +62,20 @@ object UpdateCheckerManager {
         )
 
         return@withContext if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {
-            val downloadUrl = getDownloadUrl(latestRelease, Build.SUPPORTED_ABIS[0])
+            val asset = selectAsset(
+                latestRelease.assets,
+                Build.SUPPORTED_ABIS.toList(),
+                BuildConfig.APPLICATION_ID.contains("fdroid", ignoreCase = true)
+            ) ?: throw IllegalStateException("No compatible APK found")
             CheckUpdateResult(
                 hasUpdate = true,
                 latestVersion = latestVersion,
                 releaseNotes = latestRelease.body,
-                downloadUrl = downloadUrl,
-                isPreRelease = latestRelease.prerelease
+                downloadUrl = asset.browserDownloadUrl,
+                isPreRelease = latestRelease.prerelease,
+                assetName = asset.name,
+                assetSize = asset.size,
+                assetDigest = asset.digest
             )
         } else {
             CheckUpdateResult(hasUpdate = false)
@@ -90,20 +97,24 @@ object UpdateCheckerManager {
         return 0
     }
 
-    private fun getDownloadUrl(release: GitHubRelease, abi: String): String {
-        val fDroid = "fdroid"
-
-        val assetsByAbi = release.assets.filter {
-            (it.name.contains(abi, true))
+    /**
+     * Picks the APK for this device: exact ABI first (in the device's preference
+     * order, so an arm64 phone gets the smaller arm64 APK and an armeabi-v7a TV
+     * box gets its own), then the universal APK as fallback. The other
+     * distribution's APKs (fdroid vs playstore) are never selected.
+     */
+    internal fun selectAsset(
+        assets: List<GitHubRelease.Asset>,
+        supportedAbis: List<String>,
+        isFdroid: Boolean
+    ): GitHubRelease.Asset? {
+        val apks = assets.filter { asset ->
+            asset.name.endsWith(".apk", ignoreCase = true) &&
+                asset.name.contains("fdroid", ignoreCase = true) == isFdroid
         }
-
-        val asset = if (BuildConfig.APPLICATION_ID.contains(fDroid, ignoreCase = true)) {
-            assetsByAbi.firstOrNull { it.name.contains(fDroid) }
-        } else {
-            assetsByAbi.firstOrNull { !it.name.contains(fDroid) }
+        for (abi in supportedAbis) {
+            apks.firstOrNull { it.name.contains("_$abi.apk", ignoreCase = true) }?.let { return it }
         }
-
-        return asset?.browserDownloadUrl
-            ?: throw IllegalStateException("No compatible APK found")
+        return apks.firstOrNull { it.name.contains("_universal.apk", ignoreCase = true) }
     }
 }
