@@ -111,6 +111,8 @@ sealed interface MainAction {
 
     data class EditServer(val guid: String, val profile: ProfileItem) : MainAction
     data class Search(val query: String) : MainAction
+    /** SaeidNG: speed-test the config [guid] names, from its row menu. */
+    data class SpeedTestServer(val guid: String) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

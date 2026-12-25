@@ -172,6 +172,17 @@ open class MainActivity : HelperBaseComponentActivity() {
                 finishAndRemoveTask()
             }
 
+            is MainAction.SpeedTestServer -> settingsActivityLauncher.launch(
+                Intent(this, com.v2ray.ang.ui.mobile.SpeedTestActivity::class.java)
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GROUP_ID,
+                        mainViewModel.uiState.value.selectedGroupId
+                    )
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GUID,
+                        action.guid
+                    )
+            )
             is MainAction.SelectServer -> setSelectServer(action.guid)
             is MainAction.EditServer -> editServer(action.guid, action.profile)
             is MainAction.CopyDonationAddress -> copyDonationAddress(action.address)
