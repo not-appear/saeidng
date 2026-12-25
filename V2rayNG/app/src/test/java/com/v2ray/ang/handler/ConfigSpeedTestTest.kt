@@ -2,6 +2,7 @@ package com.v2ray.ang.handler
 
 import com.google.gson.JsonParser
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -121,6 +122,25 @@ class ConfigSpeedTestTest {
         assertNull(ConfigSpeedTest.mbps(emptyList()))
         assertNull(ConfigSpeedTest.mbps(listOf(0L to 0L)))
         assertNull(ConfigSpeedTest.mbps(listOf(0L to 0L, 1_000L to 0L)))
+    }
+
+    @Test
+    fun rateStable_settledRateStopsEarly() {
+        // Steady 2 MB/s for two seconds: settled.
+        val steady = listOf(
+            0L to 0L, 500L to 1_000_000L, 1_000L to 2_000_000L,
+            1_500L to 3_000_000L, 2_000L to 4_000_000L,
+        )
+        assertTrue(ConfigSpeedTest.rateStable(steady))
+        // Still ramping: last second far faster than the one before.
+        val ramping = listOf(
+            0L to 0L, 500L to 100_000L, 1_000L to 300_000L,
+            1_500L to 1_500_000L, 2_000L to 4_000_000L,
+        )
+        assertFalse(ConfigSpeedTest.rateStable(ramping))
+        // Too early / too little moved, however steady.
+        assertFalse(ConfigSpeedTest.rateStable(steady.take(3)))
+        assertFalse(ConfigSpeedTest.rateStable(emptyList()))
     }
 
     @Test

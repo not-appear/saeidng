@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 788
-        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); category shading in the tab bar and in-app speed test.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.10"
+        versionCode = 789
+        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); speed-test fix: provider fallback, smaller adaptive payloads, gauge UI, per-config menu entry.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.11"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

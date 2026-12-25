@@ -1,6 +1,10 @@
 package com.v2ray.ang.ui.mobile
 
 import android.os.Bundle
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +36,18 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.sin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +142,12 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
     var progressLine by remember { mutableStateOf<String?>(null) }
     var runResults by remember { mutableStateOf<List<ConfigSpeedTest.Entry>>(emptyList()) }
     var statusLine by remember { mutableStateOf<String?>(null) }
+    // SaeidNG: live gauge state — phase, current rate and ping of the
+    // config under test, and the last finished entry for the cards.
+    var livePhase by remember { mutableStateOf<ConfigSpeedTest.Phase?>(null) }
+    var liveMbps by remember { mutableStateOf<Double?>(null) }
+    var livePing by remember { mutableStateOf<Double?>(null) }
+    var lastEntry by remember { mutableStateOf<ConfigSpeedTest.Entry?>(null) }
     var confirmStart by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
 
@@ -247,6 +270,10 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
         running = true
         statusLine = null
         runResults = emptyList()
+        livePhase = ConfigSpeedTest.Phase.PING
+        liveMbps = null
+        livePing = null
+        lastEntry = null
         runJob = scope.launch {
             var tested = 0
             try {
@@ -259,6 +286,9 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                         ?: guid
                     progressLine = runningText.format(index + 1, batch.size, name)
                     val entry = newRunner.test(guid) { progress ->
+                        livePhase = progress.phase
+                        liveMbps = progress.currentMbps
+                        progress.pingMs?.let { livePing = it }
                         progressLine = runningText.format(index + 1, batch.size, name) +
                             "\n" + when (progress.phase) {
                             ConfigSpeedTest.Phase.PING -> phasePingText
@@ -272,6 +302,8 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                     }
                     if (entry.error == SpeedTestRunner.STOPPED) break
                     tested++
+                    lastEntry = entry
+                    entry.pingMs?.let { livePing = it }
                     runResults = runResults + entry
                     history = withContext(Dispatchers.IO) { ConfigSpeedTest.loadHistory() }
                 }
@@ -280,6 +312,7 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
             } finally {
                 running = false
                 progressLine = null
+                livePhase = null
             }
         }
     }
@@ -446,11 +479,70 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                     }
                 }
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    // SaeidNG: the gauge card — big animated dial with the
+                    // live rate, GO/STOP in the middle, and the three
+                    // result cards under it. Original design, theme-aware.
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                    ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            SpeedGauge(
+                                mbps = if (running) liveMbps
+                                else lastEntry?.downloadMbps ?: lastEntry?.uploadMbps,
+                                phase = livePhase,
+                                running = running,
+                                enabled = targets.isNotEmpty() && !loading,
+                                onGo = {
+                                    if (targets.size > 1) confirmStart = true else startRun()
+                                },
+                                onStop = { runner?.cancel() },
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MetricCard(
+                                    label = stringResource(R.string.speed_test_download),
+                                    value = formatMbps(
+                                        if (running && livePhase == ConfigSpeedTest.Phase.DOWNLOAD) {
+                                            liveMbps
+                                        } else {
+                                            lastEntry?.downloadMbps
+                                        }
+                                    ),
+                                    unit = stringResource(R.string.speed_test_mbps),
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MetricCard(
+                                    label = stringResource(R.string.speed_test_upload),
+                                    value = formatMbps(
+                                        if (running && livePhase == ConfigSpeedTest.Phase.UPLOAD) {
+                                            liveMbps
+                                        } else {
+                                            lastEntry?.uploadMbps
+                                        }
+                                    ),
+                                    unit = stringResource(R.string.speed_test_mbps),
+                                    accent = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MetricCard(
+                                    label = stringResource(R.string.speed_test_ping),
+                                    value = (livePing ?: lastEntry?.pingMs)
+                                        ?.let { "%.0f".format(it) } ?: "—",
+                                    unit = stringResource(R.string.speed_test_ms),
+                                    accent = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                             Text(
                                 text = stringResource(
                                     R.string.speed_test_estimate,
@@ -459,22 +551,18 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                                     SpeedTestRunner.formatBytes(estimate.maxBytesPerConfig),
                                     SpeedTestRunner.formatDuration(estimate.approxTotalSeconds),
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
                             if (running) {
                                 progressLine?.let {
-                                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
-                                Button(onClick = { runner?.cancel() }) {
-                                    Text(stringResource(R.string.action_stop_test))
-                                }
-                            } else {
-                                Button(
-                                    onClick = {
-                                        if (targets.size > 1) confirmStart = true else startRun()
-                                    },
-                                    enabled = targets.isNotEmpty() && !loading,
-                                ) { Text(stringResource(R.string.speed_test_start)) }
                             }
                             statusLine?.let {
                                 Text(
@@ -562,6 +650,204 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                 }
             }
             item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+/**
+ * SaeidNG: the speed dial. A 240° arc with tick marks and a needle on a
+ * logarithmic scale (0–500 Mbps), the live number in the middle, and a
+ * round GO button that becomes STOP while a run is going. Colours come
+ * from the theme, so both light and dark stay readable.
+ */
+@Composable
+private fun SpeedGauge(
+    mbps: Double?,
+    phase: ConfigSpeedTest.Phase?,
+    running: Boolean,
+    enabled: Boolean,
+    onGo: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val targetFraction = mbps?.let {
+        (ln(1.0 + it.coerceAtLeast(0.0)) / ln(501.0)).toFloat().coerceIn(0f, 1f)
+    } ?: 0f
+    val fraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 450),
+        label = "gaugeFraction",
+    )
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val arcColor = when (phase) {
+        ConfigSpeedTest.Phase.UPLOAD -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier = Modifier.size(248.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 16.dp.toPx()
+            val inset = stroke / 2 + 6.dp.toPx()
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            // Track, then the measured part of it.
+            drawArc(
+                color = trackColor,
+                startAngle = 150f,
+                sweepAngle = 240f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            if (fraction > 0f) {
+                drawArc(
+                    color = arcColor,
+                    startAngle = 150f,
+                    sweepAngle = 240f * fraction,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+            // Tick marks every 24 degrees of the dial.
+            val center = Offset(size.width / 2, size.height / 2)
+            val radius = arcSize.width / 2
+            for (tick in 0..10) {
+                val angle = Math.toRadians((150.0 + tick * 24.0))
+                val inner = radius - stroke - 4.dp.toPx()
+                val outer = radius - stroke - 12.dp.toPx()
+                drawLine(
+                    color = tickColor.copy(alpha = 0.45f),
+                    start = Offset(
+                        center.x + (inner * cos(angle)).toFloat(),
+                        center.y + (inner * sin(angle)).toFloat(),
+                    ),
+                    end = Offset(
+                        center.x + (outer * cos(angle)).toFloat(),
+                        center.y + (outer * sin(angle)).toFloat(),
+                    ),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            // Needle.
+            val needleAngle = Math.toRadians((150.0 + 240.0 * fraction))
+            val needleLength = radius - stroke - 22.dp.toPx()
+            drawLine(
+                color = arcColor,
+                start = center,
+                end = Offset(
+                    center.x + (needleLength * cos(needleAngle)).toFloat(),
+                    center.y + (needleLength * sin(needleAngle)).toFloat(),
+                ),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = arcColor, radius = 7.dp.toPx(), center = center)
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(top = 56.dp),
+        ) {
+            Text(
+                text = formatMbps(mbps),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.speed_test_mbps),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            if (running) {
+                Button(
+                    onClick = onStop,
+                    shape = CircleShape,
+                    modifier = Modifier.size(64.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.action_stop_test),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onGo,
+                    enabled = enabled,
+                    shape = CircleShape,
+                    modifier = Modifier.size(64.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.speed_test_go),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One result card: coloured dot, label, big value and unit. */
+@Composable
+private fun MetricCard(
+    label: String,
+    value: String,
+    unit: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
+            }
         }
     }
 }
@@ -657,16 +943,32 @@ private fun EntryCard(entry: ConfigSpeedTest.Entry) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (entry.downloadMbps != null || entry.uploadMbps != null || entry.pingMs != null) {
-                Text(
-                    stringResource(
-                        R.string.speed_test_result_line,
-                        formatMbps(entry.downloadMbps),
-                        formatMbps(entry.uploadMbps),
-                        entry.pingMs?.let { "%.0f".format(it) } ?: "—",
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MetricCard(
+                        label = stringResource(R.string.speed_test_download),
+                        value = formatMbps(entry.downloadMbps),
+                        unit = stringResource(R.string.speed_test_mbps),
+                        accent = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        label = stringResource(R.string.speed_test_upload),
+                        value = formatMbps(entry.uploadMbps),
+                        unit = stringResource(R.string.speed_test_mbps),
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        label = stringResource(R.string.speed_test_ping),
+                        value = entry.pingMs?.let { "%.0f".format(it) } ?: "—",
+                        unit = stringResource(R.string.speed_test_ms),
+                        accent = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             val exit = listOfNotNull(entry.exitIp, entry.isp, entry.country, entry.city)
                 .filter { it.isNotBlank() }.joinToString(" · ")
