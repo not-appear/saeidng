@@ -30,6 +30,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- SaeidNG: SSID hash for per-network smart-select memory; normal permission. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- SaeidNG: only requested from the speed-test screen, with an
+         explanation, so a result can record the Wi-Fi name (SSID);
+         Android treats the SSID as location information. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.INTERNET" />

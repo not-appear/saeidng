@@ -149,6 +149,7 @@ object AppConfig {
     const val PREF_FAVORITE_CONFIGS = "pref_favorite_configs"
     /** Speed-test history, JSON array of result entries, newest first; see ConfigSpeedTest. */
     const val PREF_SPEED_TEST_HISTORY = "pref_speed_test_history"
+    const val PREF_SPEED_TEST_WIFI_NAME_ASKED = "pref_speed_test_wifi_name_asked"
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"

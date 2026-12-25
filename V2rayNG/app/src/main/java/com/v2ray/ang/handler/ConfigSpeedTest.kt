@@ -212,11 +212,12 @@ object ConfigSpeedTest {
     /**
      * SaeidNG: the label for the phone's own connected network, recorded
      * with each result so runs on different lines stay comparable:
-     * "Wi-Fi · <SSID>" when the SSID is readable (it needs a location
-     * permission the app does not ask for, so usually just "Wi-Fi"),
+     * "Wi-Fi · <SSID>" when the SSID is readable (Android needs the
+     * Location permission for it, which the speed-test screen asks for
+     * once, explained, before a Wi-Fi run; without it just "Wi-Fi"),
      * "<carrier> · LTE" / "Mobile · 5G" on cellular, "Ethernet", and
      * "Unknown" when nothing can be told. Pure, so it is unit-tested;
-     * [SpeedTestRunner] gathers the inputs without new permissions.
+     * [SpeedTestRunner] gathers the inputs.
      */
     fun networkLabel(
         transport: String?,
@@ -1032,8 +1033,9 @@ class SpeedTestRunner(private val context: Context) {
     /**
      * SaeidNG: the phone's own connected network for the result, from
      * the underlying (non-VPN) network — the active network is the VPN
-     * itself while connected. No new permissions: the SSID comes back
-     * unknown without a location permission and the label degrades to
+     * itself while connected. The SSID comes back unknown without the
+     * Location permission (asked for once on the speed-test screen,
+     * explained) and the label degrades to
      * "Wi-Fi"; the carrier name needs none, and the cellular type is
      * best-effort (it can require a phone-state permission).
      */
