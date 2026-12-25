@@ -147,6 +147,8 @@ object AppConfig {
     const val PREF_SUBSCRIPTION_CATEGORIES_SEEDED = "pref_subscription_categories_seeded"
     /** Favorite configs, JSON array of fingerprint entries in starred order; see Favorites. */
     const val PREF_FAVORITE_CONFIGS = "pref_favorite_configs"
+    /** Speed-test history, JSON array of result entries, newest first; see ConfigSpeedTest. */
+    const val PREF_SPEED_TEST_HISTORY = "pref_speed_test_history"
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"

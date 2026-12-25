@@ -590,6 +590,49 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_tabShadesAlternatePerCategoryBlock() {
+        // His category set in tab order: My Host block, Cloudflare block,
+        // Free Subs, Suspended, then uncategorized — one shade per block,
+        // alternating, with "All" unshaded at the front.
+        val categories = listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
+        val subs = listOf(
+            sub("", "All"),
+            sub("default", "Default", category = "Free Subs"),
+            sub("cf1", "cf one", category = "Cloudflare Subs"),
+            sub("smdb", "Saeid Smdb", category = "My Host"),
+            sub("plain1", "plain one"),
+            sub("yakamoz", "Saeid_yakamoz", category = "MY  host"),
+            sub("suspended", "suspended one", category = "Suspended CF Subs"),
+            sub("cf2", "cf two", category = "Cloudflare Subs"),
+            sub("plain2", "plain two"),
+        )
+        val tabs = SubscriptionCategories.tabSubscriptions(categories, subs, emptyList())
+        assertEquals(
+            listOf("", "smdb", "yakamoz", "cf1", "cf2", "default", "suspended", "plain1", "plain2"),
+            tabs.map { it.guid }
+        )
+        assertEquals(
+            listOf(-1, 0, 0, 1, 1, 0, 1, 0, 0),
+            SubscriptionCategories.tabCategoryShades(tabs)
+        )
+        // A hidden category consumes no shade: the visible blocks still
+        // alternate (Cloudflare hidden, Free Subs takes the darker shade).
+        val visibleTabs = SubscriptionCategories.tabSubscriptions(
+            categories, subs, listOf("Cloudflare Subs")
+        )
+        assertEquals(
+            listOf(-1, 0, 0, 1, 0, 1, 1),
+            SubscriptionCategories.tabCategoryShades(visibleTabs)
+        )
+        // No categories at all: one uncategorized block, one shade.
+        val plainTabs = SubscriptionCategories.tabSubscriptions(
+            emptyList(), listOf(sub("a", "a"), sub("b", "b")), emptyList()
+        )
+        assertEquals(listOf(0, 0), SubscriptionCategories.tabCategoryShades(plainTabs))
+        assertEquals(emptyList<Int>(), SubscriptionCategories.tabCategoryShades(emptyList()))
+    }
+
+    @Test
     fun categories_caseAndWhitespaceVariantsJoinTheCreatedCategory() {
         // A spelling variant on a subscription, or in the stored list itself,
         // is the same category: it must not form its own section after the
