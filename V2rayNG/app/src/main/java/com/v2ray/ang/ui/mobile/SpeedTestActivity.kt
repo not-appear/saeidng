@@ -296,6 +296,7 @@ fun SpeedTestScreen(
     }
     val estimate = ConfigSpeedTest.estimate(targets.size)
     val historyGuids = remember(history) { ConfigSpeedTest.guidsWithHistory(history) }
+    val bestScores = remember(history) { ConfigSpeedTest.bestScores(history) }
 
     fun toggleFavorite(guid: String) {
         scope.launch {
@@ -336,7 +337,10 @@ fun SpeedTestScreen(
 
     fun startRun() {
         if (running || targets.isEmpty()) return
-        val batch = targets
+        // SaeidNG: untested configs first; already-tested ones go to the
+        // end of the queue, so a re-run covers new ground before repeats.
+        val batch = if (mode == SpeedTestMode.SINGLE) targets
+        else ConfigSpeedTest.orderForTest(targets, historyGuids)
         val namesByGuid = rows.associate { it.guid to it.name }
         val newRunner = SpeedTestRunner(context.applicationContext)
         runner = newRunner
@@ -891,7 +895,7 @@ fun SpeedTestScreen(
                                         modifier = Modifier.weight(1f, fill = false),
                                     )
                                     if (isActive) ActiveBadge()
-                                    if (row.guid in historyGuids) SpeedHistoryBadge()
+                                    if (row.guid in historyGuids) SpeedHistoryBadge(bestScores[row.guid])
                                 }
                                 if (row.detail.isNotBlank()) {
                                     Text(
@@ -1233,9 +1237,13 @@ internal fun ActiveBadge() {
     }
 }
 
-/** SaeidNG: marks a config that already has speed-test history. */
+/**
+ * SaeidNG: marks a config that already has speed-test history, showing
+ * its best total score ("Score 39"); a config whose tests all failed
+ * has no score and keeps the plain "Speed" mark.
+ */
 @Composable
-internal fun SpeedHistoryBadge() {
+internal fun SpeedHistoryBadge(score: Int? = null) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
@@ -1243,7 +1251,11 @@ internal fun SpeedHistoryBadge() {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
-            text = stringResource(R.string.speed_test_badge),
+            text = if (score != null) {
+                stringResource(R.string.speed_test_score, score)
+            } else {
+                stringResource(R.string.speed_test_badge)
+            },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onTertiaryContainer,
