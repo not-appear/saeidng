@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 790
+        versionCode = 791
         // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); speed-test feedback: longer phases, upload fix, Best score, connected network, active/favorite actions.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.12"
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.13"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
