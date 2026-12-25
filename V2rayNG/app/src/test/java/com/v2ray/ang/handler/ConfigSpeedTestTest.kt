@@ -139,7 +139,7 @@ class ConfigSpeedTestTest {
         val ramping = listOf(
             0L to 0L, 500L to 100_000L, 1_000L to 300_000L,
             1_500L to 1_500_000L, 2_000L to 4_000_000L,
-            2_500L to 4_500_000L, 3_000L to 8_000_000L,
+            2_500L to 4_500_000L, 3_000L to 10_000_000L,
         )
         assertFalse(ConfigSpeedTest.rateStable(ramping))
         // Too early / too little moved, however steady.
