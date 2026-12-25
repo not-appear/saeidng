@@ -980,7 +980,7 @@
     <!-- SaeidNG: in-app speed test -->
     <string name="menu_speed_test">تست سرعت</string>
     <string name="speed_test_title">تست سرعت</string>
-    <string name="speed_test_hint">سرعت دانلود، آپلود و پینگ را از داخل تونل خود هر کانفیگ می‌سنجد (سرورهای تست سرعت Cloudflare)، حدود ۸ ثانیه برای هر کانفیگ. اتصال فعال شما تغییر نمی‌کند.</string>
+    <string name="speed_test_hint">سرعت دانلود، آپلود و پینگ را از داخل تونل خود هر کانفیگ می‌سنجد (چند ثانیه و چند مگابایت برای هر کانفیگ). اتصال فعال شما تغییر نمی‌کند.</string>
     <string name="speed_test_mode_single">یک کانفیگ</string>
     <string name="speed_test_mode_subscription">همه اشتراک</string>
     <string name="speed_test_mode_selected">کانفیگ‌های انتخابی</string>
@@ -1009,5 +1009,11 @@
     <string name="speed_test_clear_history">پاک کردن تاریخچه</string>
     <string name="speed_test_clear_history_confirm">همه نتایج ذخیره‌شده تست سرعت حذف شوند؟</string>
     <string name="speed_test_result_line">↓ %1$s Mbps · ↑ %2$s Mbps · پینگ %3$s ms</string>
+    <string name="speed_test_go">شروع</string>
+    <string name="speed_test_download">دانلود</string>
+    <string name="speed_test_upload">آپلود</string>
+    <string name="speed_test_ping">پینگ</string>
+    <string name="speed_test_mbps">Mbps</string>
+    <string name="speed_test_ms">ms</string>
     <string name="speed_test_exit_line">خروجی: %1$s</string>
 </resources>

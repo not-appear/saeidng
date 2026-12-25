@@ -990,7 +990,7 @@
     <!-- SaeidNG: in-app speed test -->
     <string name="menu_speed_test">Speed test</string>
     <string name="speed_test_title">Speed test</string>
-    <string name="speed_test_hint">Measures download, upload and ping through each config\'s own tunnel (Cloudflare speed test servers), about 8 seconds per config. Your active connection is not changed.</string>
+    <string name="speed_test_hint">Measures download, upload and ping through each config\'s own tunnel (a few seconds and a few MB per config). Your active connection is not changed.</string>
     <string name="speed_test_mode_single">Single config</string>
     <string name="speed_test_mode_subscription">Whole subscription</string>
     <string name="speed_test_mode_selected">Selected configs</string>
@@ -1019,5 +1019,11 @@
     <string name="speed_test_clear_history">Clear history</string>
     <string name="speed_test_clear_history_confirm">Delete all saved speed test results?</string>
     <string name="speed_test_result_line">↓ %1$s Mbps · ↑ %2$s Mbps · Ping %3$s ms</string>
+    <string name="speed_test_go">GO</string>
+    <string name="speed_test_download">Download</string>
+    <string name="speed_test_upload">Upload</string>
+    <string name="speed_test_ping">Ping</string>
+    <string name="speed_test_mbps">Mbps</string>
+    <string name="speed_test_ms">ms</string>
     <string name="speed_test_exit_line">Exit: %1$s</string>
 </resources>
