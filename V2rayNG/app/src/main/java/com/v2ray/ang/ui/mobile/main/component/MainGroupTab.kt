@@ -184,13 +184,26 @@ private fun GroupTabItem(
         }
     }
 
+    // SaeidNG: subscriptions of one category share a shade and the next
+    // category is one step darker (shade 1), a light/dark step only — no
+    // colour of its own — so the blocks stay readable in both themes.
+    // Favorites and "All" (shade -1) and the first category (shade 0) sit
+    // on the bar itself. A selected tab keeps its primary tint, stronger
+    // on the darker shade so the step survives selection.
+    val dark = colors.surface.luminance() < 0.5f
+    val tabBackground = when {
+        selected && group.categoryShade == 1 -> colors.primary.copy(alpha = if (dark) 0.30f else 0.22f)
+        selected -> colors.primary.copy(alpha = 0.12f)
+        group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.10f else 0.07f)
+        else -> Color.Transparent
+    }
     // One selectable node: name, count and selected state are announced together.
     Row(
         modifier = Modifier
             .bringIntoViewRequester(bringIntoView)
             .onSizeChanged { size = it }
             .clip(CircleShape)
-            .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .background(tabBackground)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,

@@ -862,6 +862,41 @@ object SubscriptionCategories {
         return all + group(categories, real).flatMap { it.subscriptions }
     }
 
+    /**
+     * The category shade of each tab in [tabSubscriptions] (the list
+     * [tabSubscriptions] returns), parallel to it: 0 or 1, alternating each
+     * time the category changes along the bar, so one category's
+     * subscriptions read as one block and the next category sits a shade
+     * apart — a light/dark step, not a colour of its own. The "All"
+     * pseudo-subscription (blank guid) belongs to no category and gets -1,
+     * as the caller gives the virtual Favorites tab. The uncategorized
+     * subscriptions are a section of their own and take the next shade.
+     * Only categories that actually contribute a tab take part: a hidden or
+     * empty category consumes no shade, so the visible blocks always
+     * alternate. Names match by [key], so a spelling variant shades with
+     * its category.
+     */
+    fun tabCategoryShades(tabSubscriptions: List<SubscriptionCache>): List<Int> {
+        var shade = 0
+        var currentKey: String? = null
+        var started = false
+        return tabSubscriptions.map { subscription ->
+            if (subscription.guid.isEmpty()) {
+                -1
+            } else {
+                val categoryKey = key(subscription.subscription.category)
+                if (!started) {
+                    started = true
+                    currentKey = categoryKey
+                } else if (categoryKey != currentKey) {
+                    currentKey = categoryKey
+                    shade = 1 - shade
+                }
+                shade
+            }
+        }
+    }
+
     /** The collapsed list's key for [category]: its name, or "" for the uncategorized section. */
     fun collapseKey(category: String?): String = normalize(category) ?: ""
 

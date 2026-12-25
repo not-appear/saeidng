@@ -403,6 +403,14 @@ private fun IosSegment(
                 .bringIntoViewRequester(bringIntoView)
                 .onSizeChanged { size = it }
                 .clip(RoundedCornerShape(10.dp))
+                // SaeidNG: the alternating category shade — one category's
+                // segments share it, the next category is a step darker;
+                // Favorites/"All" and the first category sit on the track.
+                // The selected segment's raised card needs no shade.
+                .background(
+                    if (group.categoryShade == 1) colors.onSurface.copy(alpha = 0.08f)
+                    else Color.Transparent
+                )
                 .clickable { onTabClick() }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center

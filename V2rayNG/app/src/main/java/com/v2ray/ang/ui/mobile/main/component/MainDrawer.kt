@@ -41,6 +41,8 @@ enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRe
     Logcat(R.drawable.ic_logcat_24dp, R.string.title_logcat),
     // SaeidNG: network diagnostics ported from SaeidN.
     Diagnostics(R.drawable.ic_flash_on_24dp, R.string.menu_diagnostics),
+    // SaeidNG: in-app speed test through a config's own tunnel.
+    SpeedTest(R.drawable.ic_stopwatch_24dp, R.string.menu_speed_test),
     CheckUpdate(R.drawable.ic_check_update_24dp, R.string.update_check_for_update),
     BackupRestore(R.drawable.ic_restore_24dp, R.string.title_configuration_backup_restore),
     About(R.drawable.ic_about_24dp, R.string.title_about)
@@ -58,6 +60,7 @@ internal val drawerItems = primaryDrawerItems + listOf(
     MainDestination.TelegramChannel,
     MainDestination.Logcat,
     MainDestination.Diagnostics,
+    MainDestination.SpeedTest,
     MainDestination.CheckUpdate,
     MainDestination.BackupRestore,
     MainDestination.About
