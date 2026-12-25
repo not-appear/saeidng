@@ -450,6 +450,7 @@ class MainViewModel(
             MainAction.ToggleIranPreset -> toggleIranPreset()
             // SaeidNG: handled in MainActivity, which opens the speed test.
             is MainAction.SpeedTestServer -> Unit
+            is MainAction.SpeedTestHistoryServer -> Unit
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -768,6 +769,9 @@ class MainViewModel(
                 subscriptionRemarks = subscriptionRemarks[server.profile.subscriptionId].orEmpty(),
                 aetherProtocolLabel = aetherProtocolLabel,
                 isFavorite = server.guid in favoriteGuidSet,
+                // SaeidNG: mark configs that already have speed-test history.
+                hasSpeedTestHistory = server.guid in
+                    com.v2ray.ang.handler.ConfigSpeedTest.storedGuidsWithHistory(),
             )
         }
     }

@@ -1,6 +1,12 @@
 package com.v2ray.ang.handler
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.telephony.TelephonyManager
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -27,13 +33,14 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.ln
 import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /**
  * SaeidNG: an Ookla-like speed test of one config at a time, through that
- * config's own tunnel, short by design (about four seconds down and four
- * up, byte-capped) so testing a whole subscription stays affordable. It is
+ * config's own tunnel, short by design (4.5 seconds down and 6 up,
+ * byte-capped) so testing a whole subscription stays affordable. It is
  * user-initiated only; nothing here runs in the background or iterates on
  * its own — the screen walks the chosen configs one by one and can stop.
  *
@@ -91,6 +98,8 @@ object ConfigSpeedTest {
         val downloadBytes: Long,
         val uploadBytes: Long,
         val error: String?,
+        /** SaeidNG: the phone's own connected network when tested (Wi-Fi SSID, carrier), see [networkLabel]. */
+        val connectedNetwork: String? = null,
     )
 
     enum class Phase { PING, DOWNLOAD, UPLOAD }
@@ -102,7 +111,7 @@ object ConfigSpeedTest {
         val pingMs: Double?,
     )
 
-    enum class Sort { NEWEST, DOWNLOAD, UPLOAD, PING }
+    enum class Sort { BEST, NEWEST, DOWNLOAD, UPLOAD, PING }
 
     /** What a run of [configCount] configs can cost, shown before it starts. */
     data class Estimate(
@@ -113,17 +122,20 @@ object ConfigSpeedTest {
         val approxTotalSeconds: Long,
     )
 
-    const val DOWNLOAD_SECONDS = 3
-    const val UPLOAD_SECONDS = 3
-    const val DOWNLOAD_MAX_BYTES = 8_000_000L
-    const val UPLOAD_MAX_BYTES = 4_000_000L
+    // SaeidNG: 4.5 s down and a longer 6 s up — upload ramps slower and a
+    // short window read as "Upload failed" on high-ping configs.
+    const val DOWNLOAD_MILLIS = 4_500L
+    const val UPLOAD_MILLIS = 6_000L
+    const val DOWNLOAD_MAX_BYTES = 16_000_000L
+    const val UPLOAD_MAX_BYTES = 8_000_000L
     const val HISTORY_LIMIT = 500
 
     /** Ping/meta traffic is a few KB; the caps above are the real budget. */
     private const val MAX_BYTES_PER_CONFIG = DOWNLOAD_MAX_BYTES + UPLOAD_MAX_BYTES
 
     /** Ping + meta + the two phases + tunnel setup, when everything answers. */
-    private const val APPROX_SECONDS_PER_CONFIG = DOWNLOAD_SECONDS + UPLOAD_SECONDS + 2
+    private const val APPROX_SECONDS_PER_CONFIG =
+        ((DOWNLOAD_MILLIS + UPLOAD_MILLIS) / 1_000).toInt() + 2
 
     fun estimate(configCount: Int): Estimate {
         val count = configCount.coerceAtLeast(0)
@@ -155,6 +167,12 @@ object ConfigSpeedTest {
     }
 
     fun sorted(history: List<Entry>, sort: Sort): List<Entry> = when (sort) {
+        // Best overall first; failures (no score) always last, newest breaks ties.
+        Sort.BEST -> history.sortedWith(
+            compareByDescending<Entry> { score(it) != null }
+                .thenByDescending { score(it) ?: 0.0 }
+                .thenByDescending { it.testedAtMillis }
+        )
         Sort.NEWEST -> history.sortedByDescending { it.testedAtMillis }
         // Failures (no number) always sink, whichever way the numbers run.
         Sort.DOWNLOAD -> history.sortedWith(
@@ -169,6 +187,86 @@ object ConfigSpeedTest {
             compareByDescending<Entry> { it.pingMs != null }
                 .thenBy { it.pingMs ?: Double.MAX_VALUE }
         )
+    }
+
+    /**
+     * SaeidNG: the composite "Best" score, 0–100. Download and upload are
+     * log-scaled against 500 Mbps (so 5→50 Mbps matters far more than
+     * 200→500) and weighted 55% / 30%; ping quality
+     * `1 / (1 + pingMs / 100)` carries the remaining 15%, so a 300 ms ping
+     * keeps only a quarter of that share. A missing upload or ping scores
+     * zero for its share; no download at all (a failed test) has no score
+     * and sorts last.
+     */
+    fun score(entry: Entry): Double? {
+        val download = entry.downloadMbps ?: return null
+        fun scaled(mbps: Double?): Double =
+            if (mbps == null || mbps <= 0) 0.0
+            else (ln(1.0 + mbps) / ln(501.0)).coerceIn(0.0, 1.0)
+        val pingQuality = entry.pingMs?.takeIf { it >= 0 }
+            ?.let { 1.0 / (1.0 + it / 100.0) } ?: 0.0
+        return 100.0 * (0.55 * scaled(download) + 0.30 * scaled(entry.uploadMbps) +
+            0.15 * pingQuality)
+    }
+
+    /**
+     * SaeidNG: the label for the phone's own connected network, recorded
+     * with each result so runs on different lines stay comparable:
+     * "Wi-Fi · <SSID>" when the SSID is readable (it needs a location
+     * permission the app does not ask for, so usually just "Wi-Fi"),
+     * "<carrier> · LTE" / "Mobile · 5G" on cellular, "Ethernet", and
+     * "Unknown" when nothing can be told. Pure, so it is unit-tested;
+     * [SpeedTestRunner] gathers the inputs without new permissions.
+     */
+    fun networkLabel(
+        transport: String?,
+        ssid: String?,
+        carrier: String?,
+        cellularType: String?,
+    ): String {
+        fun clean(value: String?): String? = value?.trim()?.trim('"')
+            ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && it != "unknown" }
+        return when (transport?.lowercase()) {
+            "wifi" -> clean(ssid)?.let { "Wi-Fi · $it" } ?: "Wi-Fi"
+            "cellular" -> listOfNotNull(clean(carrier) ?: "Mobile", clean(cellularType))
+                .joinToString(" · ")
+            "ethernet" -> "Ethernet"
+            else -> "Unknown"
+        }
+    }
+
+    /** SaeidNG: the connected networks present in [history], for the history filter. */
+    fun historyNetworks(history: List<Entry>): List<String> =
+        history.map { it.connectedNetwork ?: "Unknown" }.distinct().sorted()
+
+    /** SaeidNG: [history] kept to one connected network; null keeps everything. */
+    fun filterByNetwork(history: List<Entry>, network: String?): List<Entry> =
+        if (network == null) history
+        else history.filter { (it.connectedNetwork ?: "Unknown") == network }
+
+    /** SaeidNG: every result recorded for the config [guid] names, newest first. */
+    fun historyForGuid(history: List<Entry>, guid: String): List<Entry> =
+        history.filter { it.guid == guid }.sortedByDescending { it.testedAtMillis }
+
+    /** SaeidNG: the configs that have any speed-test history, for the main-list mark. */
+    fun guidsWithHistory(history: List<Entry>): Set<String> =
+        history.mapTo(mutableSetOf()) { it.guid }
+
+    private var cachedHistoryRaw: String? = null
+    private var cachedHistoryGuids: Set<String> = emptySet()
+
+    /**
+     * SaeidNG: [guidsWithHistory] of the stored history, cached on the
+     * stored text so building main-list rows does not re-parse it.
+     */
+    @Synchronized
+    fun storedGuidsWithHistory(): Set<String> {
+        val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_SPEED_TEST_HISTORY)
+        if (raw != cachedHistoryRaw) {
+            cachedHistoryRaw = raw
+            cachedHistoryGuids = guidsWithHistory(parseHistory(raw))
+        }
+        return cachedHistoryGuids
     }
 
     fun serializeHistory(history: List<Entry>): String = JsonArray().apply {
@@ -193,6 +291,7 @@ object ConfigSpeedTest {
                 addProperty("downloadBytes", entry.downloadBytes)
                 addProperty("uploadBytes", entry.uploadBytes)
                 entry.error?.let { addProperty("error", it) }
+                entry.connectedNetwork?.let { addProperty("connectedNetwork", it) }
             })
         }
     }.toString()
@@ -231,6 +330,7 @@ object ConfigSpeedTest {
                 downloadBytes = number("downloadBytes")?.toLong() ?: 0L,
                 uploadBytes = number("uploadBytes")?.toLong() ?: 0L,
                 error = text("error"),
+                connectedNetwork = text("connectedNetwork"),
             )
         }
         return entries
@@ -345,7 +445,7 @@ object ConfigSpeedTest {
 
     /**
      * Whether the rate has settled enough to stop a phase early: at
-     * least two seconds in and a megabyte moved, and the last second's
+     * least three seconds in and 1.5 MB moved, and the last second's
      * rate within 15% of the second before it. Keeps a fast config
      * from burning the whole byte cap for the same number.
      */
@@ -353,7 +453,7 @@ object ConfigSpeedTest {
         if (samples.size < 4) return false
         val sorted = samples.sortedBy { it.first }
         val end = sorted.last()
-        if (end.first < 2_000 || end.second < 1_000_000) return false
+        if (end.first < 3_000 || end.second < 1_500_000) return false
         fun bytesAt(millis: Long): Long? =
             sorted.lastOrNull { it.first <= millis }?.second
         val atMinus1 = bytesAt(end.first - 1_000) ?: return false
@@ -430,6 +530,10 @@ class SpeedTestRunner(private val context: Context) {
     private val cancelled = AtomicBoolean(false)
     private val activeConnections: MutableSet<HttpURLConnection> =
         ConcurrentHashMap.newKeySet()
+
+    /** SaeidNG: why the last transfer request failed, for the entry's error line. */
+    @Volatile
+    private var lastTransferError: String? = null
 
     val isCancelled: Boolean get() = cancelled.get()
 
@@ -553,9 +657,9 @@ class SpeedTestRunner(private val context: Context) {
         val chosenPing = ping
         onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, chosenPing))
 
-        val download = transferPhase(
+        var download = transferPhase(
             phase = ConfigSpeedTest.Phase.DOWNLOAD,
-            seconds = ConfigSpeedTest.DOWNLOAD_SECONDS,
+            millis = ConfigSpeedTest.DOWNLOAD_MILLIS,
             maxBytes = ConfigSpeedTest.DOWNLOAD_MAX_BYTES,
             ping = chosenPing,
             onProgress = onProgress,
@@ -563,21 +667,55 @@ class SpeedTestRunner(private val context: Context) {
             downloadStreams(proxy, chosenProvider, counter, deadline)
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, null)
+        // SaeidNG: a provider that answered ping but moves no bytes (some
+        // exits are refused mid-test) must not fail the phase — the other
+        // providers get their turn before the config is blamed.
+        for (fallback in PROVIDERS) {
+            if (download.bytes > 0 || cancelled.get() || fallback === chosenProvider) continue
+            LogUtil.w(AppConfig.TAG, "SpeedTest: download moved no bytes via ${chosenProvider.name}, trying ${fallback.name}")
+            download = transferPhase(
+                phase = ConfigSpeedTest.Phase.DOWNLOAD,
+                millis = ConfigSpeedTest.DOWNLOAD_MILLIS,
+                maxBytes = ConfigSpeedTest.DOWNLOAD_MAX_BYTES,
+                ping = chosenPing,
+                onProgress = onProgress,
+            ) { counter, deadline ->
+                downloadStreams(proxy, fallback, counter, deadline)
+            }
+        }
+        if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, null)
 
-        val upload = transferPhase(
+        var upload = transferPhase(
             phase = ConfigSpeedTest.Phase.UPLOAD,
-            seconds = ConfigSpeedTest.UPLOAD_SECONDS,
+            millis = ConfigSpeedTest.UPLOAD_MILLIS,
             maxBytes = ConfigSpeedTest.UPLOAD_MAX_BYTES,
             ping = chosenPing,
             onProgress = onProgress,
         ) { counter, deadline ->
             uploadStreams(proxy, chosenProvider, counter, deadline)
         }
+        for (fallback in PROVIDERS) {
+            if (upload.bytes > 0 || cancelled.get() || fallback === chosenProvider) continue
+            LogUtil.w(AppConfig.TAG, "SpeedTest: upload moved no bytes via ${chosenProvider.name}, trying ${fallback.name}")
+            upload = transferPhase(
+                phase = ConfigSpeedTest.Phase.UPLOAD,
+                millis = ConfigSpeedTest.UPLOAD_MILLIS,
+                maxBytes = ConfigSpeedTest.UPLOAD_MAX_BYTES,
+                ping = chosenPing,
+                onProgress = onProgress,
+            ) { counter, deadline ->
+                uploadStreams(proxy, fallback, counter, deadline)
+            }
+        }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, upload)
 
         val errors = listOfNotNull(
-            if (download.mbps == null) "Download failed" else null,
-            if (upload.mbps == null) "Upload failed" else null,
+            if (download.mbps == null) {
+                "Download failed" + (lastTransferError?.let { " ($it)" } ?: "")
+            } else null,
+            if (upload.mbps == null) {
+                "Upload failed" + (lastTransferError?.let { " ($it)" } ?: "")
+            } else null,
         )
         return base.copy(
             pingMs = chosenPing,
@@ -621,7 +759,7 @@ class SpeedTestRunner(private val context: Context) {
      */
     private suspend fun transferPhase(
         phase: ConfigSpeedTest.Phase,
-        seconds: Int,
+        millis: Long,
         maxBytes: Long,
         ping: Double,
         onProgress: (ConfigSpeedTest.Progress) -> Unit,
@@ -629,9 +767,15 @@ class SpeedTestRunner(private val context: Context) {
     ): TransferResult = coroutineScope {
         val counter = AtomicLong(0)
         val startedAt = System.currentTimeMillis()
-        val deadline = startedAt + seconds * 1_000L
+        val deadline = startedAt + millis
         val samples = mutableListOf(0L to 0L)
         val work = async(Dispatchers.IO) { streams(counter, deadline) }
+        // Sample until the phase's own end (deadline, byte cap, settled
+        // rate, or stop). The streams stop at the deadline themselves;
+        // disconnecting is only the backstop for a socket that would
+        // otherwise block past it, after a short grace — disconnecting
+        // at the deadline used to kill an upload whose first request
+        // was still in flight, which read as "Upload failed".
         while (!work.isCompleted) {
             delay(SAMPLE_INTERVAL_MS)
             val elapsed = System.currentTimeMillis() - startedAt
@@ -642,15 +786,17 @@ class SpeedTestRunner(private val context: Context) {
             if (cancelled.get() || counter.get() >= maxBytes ||
                 System.currentTimeMillis() >= deadline ||
                 ConfigSpeedTest.rateStable(samples)
-            ) {
-                // End blocking reads/writes at the deadline instead of
-                // waiting out a socket timeout past it.
-                cancelConnections()
-            }
+            ) break
         }
-        runCatching { work.await() }
-        val elapsed = System.currentTimeMillis() - startedAt
-        samples += elapsed to counter.get()
+        if (!work.isCompleted) {
+            withTimeoutOrNull(PHASE_GRACE_MS) { work.await() }
+            if (!work.isCompleted) {
+                cancelConnections()
+                runCatching { work.await() }
+            }
+        } else {
+            runCatching { work.await() }
+        }
         TransferResult(ConfigSpeedTest.mbps(samples), counter.get())
     }
 
@@ -667,6 +813,7 @@ class SpeedTestRunner(private val context: Context) {
                         val connection = open(proxy, provider.downloadUrl(stream))
                         try {
                             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                                lastTransferError = "HTTP ${connection.responseCode}"
                                 throw IOException("HTTP ${connection.responseCode}")
                             }
                             connection.inputStream.use { input ->
@@ -689,6 +836,17 @@ class SpeedTestRunner(private val context: Context) {
         }
     }
 
+    /**
+     * SaeidNG: upload streams. Bytes count as they are written (in
+     * slices), not when a request's response lands: on a high-ping
+     * config each fresh connection costs several round trips of
+     * handshake, so counting only completed requests could leave a
+     * whole phase at zero — the old "Upload failed" beside a healthy
+     * download. Successful connections are left pooled for keep-alive
+     * reuse instead of disconnected, a failed request retries smaller
+     * instead of ending the stream, and the first chunk is small so a
+     * slow uplink still moves countable bytes early.
+     */
     private suspend fun uploadStreams(
         proxy: Proxy,
         provider: Provider,
@@ -701,42 +859,79 @@ class SpeedTestRunner(private val context: Context) {
                     // Incompressible body, generated once per stream and reused.
                     val body = ByteArray(MAX_UPLOAD_CHUNK).also { Random.nextBytes(it) }
                     var chunk = FIRST_UPLOAD_CHUNK
+                    var consecutiveFailures = 0
                     while (!cancelled.get() &&
                         System.currentTimeMillis() < deadline &&
-                        counter.get() < ConfigSpeedTest.UPLOAD_MAX_BYTES
+                        counter.get() < ConfigSpeedTest.UPLOAD_MAX_BYTES &&
+                        consecutiveFailures < MAX_UPLOAD_FAILURES
                     ) {
                         val size = chunk.coerceAtMost(
                             (ConfigSpeedTest.UPLOAD_MAX_BYTES - counter.get())
                                 .coerceAtLeast(1).toInt()
                         )
                         val started = System.nanoTime()
+                        var written = 0
+                        val connection = open(proxy, provider.uploadUrl(stream))
                         val ok = runCatching {
-                            val connection = open(proxy, provider.uploadUrl(stream))
-                            try {
-                                connection.requestMethod = "POST"
-                                connection.doOutput = true
-                                connection.setRequestProperty(
-                                    "Content-Type", "application/octet-stream"
-                                )
-                                connection.setFixedLengthStreamingMode(size)
-                                connection.outputStream.use { it.write(body, 0, size) }
-                                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                                    throw IOException("HTTP ${connection.responseCode}")
+                            connection.requestMethod = "POST"
+                            connection.doOutput = true
+                            connection.setRequestProperty(
+                                "Content-Type", "application/octet-stream"
+                            )
+                            connection.setFixedLengthStreamingMode(size)
+                            connection.outputStream.use { output ->
+                                while (written < size && !cancelled.get() &&
+                                    System.currentTimeMillis() < deadline
+                                ) {
+                                    val slice = minOf(UPLOAD_SLICE_BYTES, size - written)
+                                    output.write(body, written, slice)
+                                    output.flush()
+                                    written += slice
+                                    counter.addAndGet(slice.toLong())
                                 }
-                                connection.inputStream.use { it.readBytes() }
-                            } finally {
-                                close(connection)
                             }
+                            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                                lastTransferError = "HTTP ${connection.responseCode}"
+                                throw IOException("HTTP ${connection.responseCode}")
+                            }
+                            connection.inputStream.use { it.readBytes() }
+                        }.onFailure { error ->
+                            if (error !is IOException ||
+                                lastTransferError?.startsWith("HTTP") != true
+                            ) {
+                                lastTransferError =
+                                    error.message ?: error.javaClass.simpleName
+                            }
+                            LogUtil.w(
+                                AppConfig.TAG,
+                                "SpeedTest: upload request via ${provider.name} failed " +
+                                    "after $written of $size bytes",
+                                error,
+                            )
                         }.isSuccess
-                        if (!ok) break
-                        counter.addAndGet(size.toLong())
-                        // Aim for about 0.4 s per request, so the counter
-                        // moves smoothly and a slow link is not stuck in one
-                        // huge write past the deadline.
-                        val millis = ((System.nanoTime() - started) / 1_000_000)
-                            .coerceAtLeast(1)
-                        chunk = (size * 400L / millis).toInt()
-                            .coerceIn(MIN_UPLOAD_CHUNK, MAX_UPLOAD_CHUNK)
+                        // Keep a good connection pooled for the next request
+                        // (keep-alive through the tunnel); only a failed one
+                        // is disconnected.
+                        activeConnections -= connection
+                        if (!ok) runCatching { connection.disconnect() }
+                        if (ok) {
+                            consecutiveFailures = 0
+                            // Aim for about 0.35 s per request, so the
+                            // counter moves smoothly and a slow link is
+                            // not stuck in one huge write past the deadline.
+                            val elapsedMillis =
+                                ((System.nanoTime() - started) / 1_000_000)
+                                    .coerceAtLeast(1)
+                            chunk = (size * 350L / elapsedMillis).toInt()
+                                .coerceIn(MIN_UPLOAD_CHUNK, MAX_UPLOAD_CHUNK)
+                        } else {
+                            consecutiveFailures++
+                            chunk = (chunk / 2).coerceAtLeast(MIN_UPLOAD_CHUNK)
+                            // A refused endpoint will not heal inside one
+                            // phase; a dropped connection might. Brief
+                            // pause either way so retries stay gentle.
+                            delay(UPLOAD_RETRY_DELAY_MS)
+                        }
                     }
                 }
             }.awaitAll()
@@ -830,7 +1025,82 @@ class SpeedTestRunner(private val context: Context) {
             downloadBytes = 0,
             uploadBytes = 0,
             error = null,
+            connectedNetwork = connectedNetworkLabel(),
         )
+    }
+
+    /**
+     * SaeidNG: the phone's own connected network for the result, from
+     * the underlying (non-VPN) network — the active network is the VPN
+     * itself while connected. No new permissions: the SSID comes back
+     * unknown without a location permission and the label degrades to
+     * "Wi-Fi"; the carrier name needs none, and the cellular type is
+     * best-effort (it can require a phone-state permission).
+     */
+    private fun connectedNetworkLabel(): String {
+        return try {
+            val connectivity =
+                context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return ConfigSpeedTest.networkLabel(null, null, null, null)
+            val candidates = connectivity.allNetworks.mapNotNull { network ->
+                connectivity.getNetworkCapabilities(network)?.let { network to it }
+            }.filter { (_, capabilities) ->
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
+            val chosen = candidates.firstOrNull { (_, capabilities) ->
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            } ?: candidates.firstOrNull { (_, capabilities) ->
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            } ?: candidates.firstOrNull()
+            val capabilities = chosen?.second
+            when {
+                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ->
+                    ConfigSpeedTest.networkLabel("wifi", wifiSsid(capabilities), null, null)
+                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> {
+                    val telephony = context.getSystemService(Context.TELEPHONY_SERVICE)
+                        as? TelephonyManager
+                    val carrier = runCatching { telephony?.networkOperatorName }
+                        .getOrNull()?.takeIf { it.isNotBlank() }
+                    val type = runCatching { telephony?.dataNetworkType }
+                        .getOrNull()?.let { cellularTypeLabel(it) }
+                    ConfigSpeedTest.networkLabel("cellular", null, carrier, type)
+                }
+                capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true ->
+                    ConfigSpeedTest.networkLabel("ethernet", null, null, null)
+                else -> ConfigSpeedTest.networkLabel(null, null, null, null)
+            }
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "SpeedTest: connected network unknown", e)
+            ConfigSpeedTest.networkLabel(null, null, null, null)
+        }
+    }
+
+    private fun wifiSsid(capabilities: NetworkCapabilities): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            (capabilities.transportInfo as? WifiInfo)?.ssid
+                ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+                ?.let { return it }
+        }
+        return try {
+            val wifi = context.applicationContext
+                .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            wifi?.connectionInfo?.ssid?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun cellularTypeLabel(networkType: Int): String? = when (networkType) {
+        TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
+        TelephonyManager.NETWORK_TYPE_NR -> "5G"
+        TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_HSPA,
+        TelephonyManager.NETWORK_TYPE_HSUPA, TelephonyManager.NETWORK_TYPE_HSDPA,
+        TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+        TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GPRS,
+        TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT -> "2G"
+        else -> null
     }
 
     /** One speed-test service: ping, download and upload endpoints. */
@@ -869,7 +1139,7 @@ class SpeedTestRunner(private val context: Context) {
                 name = "LibreSpeed Amsterdam",
                 pingUrl = "https://ams.speedtest.clouvider.net/backend/empty.php",
                 downloadUrl = {
-                    "https://ams.speedtest.clouvider.net/backend/garbage.php?ckSize=8"
+                    "https://ams.speedtest.clouvider.net/backend/garbage.php?ckSize=16"
                 },
                 uploadUrl = { "https://ams.speedtest.clouvider.net/backend/empty.php" },
             ),
@@ -877,7 +1147,7 @@ class SpeedTestRunner(private val context: Context) {
                 name = "LibreSpeed Atlanta",
                 pingUrl = "https://atl.speedtest.clouvider.net/backend/empty.php",
                 downloadUrl = {
-                    "https://atl.speedtest.clouvider.net/backend/garbage.php?ckSize=8"
+                    "https://atl.speedtest.clouvider.net/backend/garbage.php?ckSize=16"
                 },
                 uploadUrl = { "https://atl.speedtest.clouvider.net/backend/empty.php" },
             ),
@@ -885,13 +1155,17 @@ class SpeedTestRunner(private val context: Context) {
         private const val DOWNLOAD_STREAMS = 3
         private const val UPLOAD_STREAMS = 2
         private const val BUFFER_BYTES = 64 * 1024
-        private const val FIRST_UPLOAD_CHUNK = 64 * 1024
-        private const val MIN_UPLOAD_CHUNK = 32 * 1024
-        private const val MAX_UPLOAD_CHUNK = 4 * 1024 * 1024
+        private const val FIRST_UPLOAD_CHUNK = 32 * 1024
+        private const val MIN_UPLOAD_CHUNK = 16 * 1024
+        private const val MAX_UPLOAD_CHUNK = 1024 * 1024
+        private const val UPLOAD_SLICE_BYTES = 16 * 1024
+        private const val MAX_UPLOAD_FAILURES = 4
+        private const val UPLOAD_RETRY_DELAY_MS = 250L
+        private const val PHASE_GRACE_MS = 700L
         private const val SAMPLE_INTERVAL_MS = 150L
         private const val CONNECT_TIMEOUT_MS = 6_000
         private const val READ_TIMEOUT_MS = 6_000
-        private const val CONFIG_TIMEOUT_MS = 35_000L
+        private const val CONFIG_TIMEOUT_MS = 75_000L
 
         /** Bytes as a short human size, for the estimate and entry lines. */
         fun formatBytes(bytes: Long): String = when {

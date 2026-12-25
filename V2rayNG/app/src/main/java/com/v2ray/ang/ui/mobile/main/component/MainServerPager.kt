@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,8 @@ import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.iosListRowShape
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.ActiveBadge
+import com.v2ray.ang.ui.mobile.SpeedHistoryBadge
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -91,6 +94,8 @@ internal data class ServerRowUiModel(
     val subscriptionBadge: String,
     /** SaeidNG: whether the config is starred into the virtual Favorites group. */
     val isFavorite: Boolean = false,
+    /** SaeidNG: whether the config already has speed-test history. */
+    val hasSpeedTestHistory: Boolean = false,
 )
 
 internal data class ServerGroupUiState(
@@ -120,6 +125,7 @@ internal fun buildServerRowUiModel(
     subscriptionRemarks: String,
     aetherProtocolLabel: (AetherProtocol) -> String = AetherProtocol::name,
     isFavorite: Boolean = false,
+    hasSpeedTestHistory: Boolean = false,
 ): ServerRowUiModel {
     val profile = server.profile
     return ServerRowUiModel(
@@ -132,6 +138,7 @@ internal fun buildServerRowUiModel(
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
         isFavorite = isFavorite,
+        hasSpeedTestHistory = hasSpeedTestHistory,
     )
 }
 
@@ -322,6 +329,7 @@ private fun ServerListPage(
                         onSelect = { actions.select(row.guid) },
                         onMore = { actions.more(row.guid, row.profile) },
                         isFavorite = row.isFavorite,
+                        hasSpeedTestHistory = row.hasSpeedTestHistory,
                         onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
@@ -387,6 +395,7 @@ private fun ServerListPage(
                         onSelect = { actions.select(row.guid) },
                         onMore = { actions.more(row.guid, row.profile) },
                         isFavorite = row.isFavorite,
+                        hasSpeedTestHistory = row.hasSpeedTestHistory,
                         onToggleFavorite = { actions.toggleFavorite(row.guid) }
                     )
                 }
@@ -593,6 +602,20 @@ private fun ServerListItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .then(
+                // SaeidNG: the active config is unmistakable — filled
+                // background, strong border and an "Active" pill, in
+                // both themes (theme colours, so light/dark both read).
+                if (isSelected) {
+                    Modifier
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        )
+                        .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                } else Modifier
+            )
             .height(IntrinsicSize.Min)
             .semantics {
                 if (selectedStateDescription != null) {
@@ -626,7 +649,11 @@ private fun ServerListItem(
                 .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (isSelected) {
+                    ActiveBadge()
+                    Spacer(Modifier.width(4.dp))
+                }
                 FavoriteStarButton(
                     isFavorite = row.isFavorite,
                     onToggle = { actions.toggleFavorite(row.guid) }
@@ -694,6 +721,10 @@ private fun ServerListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (row.hasSpeedTestHistory) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    SpeedHistoryBadge()
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     testResult,

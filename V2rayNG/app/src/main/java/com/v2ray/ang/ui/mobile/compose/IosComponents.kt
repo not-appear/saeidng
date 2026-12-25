@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.ui.mobile.ActiveBadge
+import com.v2ray.ang.ui.mobile.SpeedHistoryBadge
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.vm.MainViewModel
@@ -573,6 +576,7 @@ fun IosServerRow(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
+    hasSpeedTestHistory: Boolean = false,
     onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -584,6 +588,15 @@ fun IosServerRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                // SaeidNG: the active config's whole row is filled and
+                // outlined, not just checked — obvious in both themes.
+                if (isSelected) {
+                    Modifier
+                        .background(colors.primaryContainer.copy(alpha = 0.65f))
+                        .border(2.dp, colors.primary)
+                } else Modifier
+            )
             .clickable { onSelect() }
     ) {
         Row(
@@ -612,6 +625,8 @@ fun IosServerRow(
                 )
             }
             if (isSelected) {
+                ActiveBadge()
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
                     painter = painterResource(R.drawable.ic_fab_check),
                     contentDescription = stringResource(R.string.acc_selected_server),
@@ -619,6 +634,10 @@ fun IosServerRow(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
+            }
+            if (hasSpeedTestHistory) {
+                SpeedHistoryBadge()
+                Spacer(modifier = Modifier.width(4.dp))
             }
             if (testResult.isNotEmpty()) {
                 Text(
@@ -701,6 +720,7 @@ fun IosServerGridCell(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
+    hasSpeedTestHistory: Boolean = false,
     onToggleFavorite: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
@@ -712,6 +732,14 @@ fun IosServerGridCell(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.primaryContainer.copy(alpha = 0.65f))
+                        .border(2.dp, colors.primary, RoundedCornerShape(16.dp))
+                } else Modifier
+            )
             .clickable { onSelect() }
             .padding(12.dp)
     ) {
@@ -730,12 +758,11 @@ fun IosServerGridCell(
                 modifier = Modifier.weight(1f)
             )
             if (isSelected) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_fab_check),
-                    contentDescription = stringResource(R.string.acc_selected_server),
-                    tint = colors.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+                ActiveBadge()
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            if (hasSpeedTestHistory) {
+                SpeedHistoryBadge()
                 Spacer(modifier = Modifier.width(4.dp))
             }
             FavoriteStarButton(

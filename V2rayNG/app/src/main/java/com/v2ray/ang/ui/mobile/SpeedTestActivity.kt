@@ -1,10 +1,12 @@
 package com.v2ray.ang.ui.mobile
 
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,10 +68,13 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.ConfigSpeedTest
+import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SpeedTestRunner
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.FavoriteStarButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -97,6 +102,7 @@ class SpeedTestActivity : BaseComponentActivity() {
         SpeedTestScreen(
             initialGroupId = intent.getStringExtra(EXTRA_GROUP_ID).orEmpty(),
             initialGuid = intent.getStringExtra(EXTRA_GUID),
+            initialHistoryGuid = intent.getStringExtra(EXTRA_HISTORY_GUID),
             onBackClick = { finish() },
         )
     }
@@ -104,6 +110,8 @@ class SpeedTestActivity : BaseComponentActivity() {
     companion object {
         const val EXTRA_GROUP_ID = "speed_test_group_id"
         const val EXTRA_GUID = "speed_test_guid"
+        /** SaeidNG: open straight on this config's speed-test history. */
+        const val EXTRA_HISTORY_GUID = "speed_test_history_guid"
     }
 }
 
@@ -122,11 +130,26 @@ private const val MAX_LISTED_CONFIGS = 2_000
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: () -> Unit) {
+fun SpeedTestScreen(
+    initialGroupId: String,
+    initialGuid: String?,
+    initialHistoryGuid: String? = null,
+    onBackClick: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var mode by remember { mutableStateOf(SpeedTestMode.SINGLE) }
+    var mode by remember {
+        mutableStateOf(
+            if (initialHistoryGuid != null) SpeedTestMode.HISTORY else SpeedTestMode.SINGLE
+        )
+    }
+    // SaeidNG: back from History returns to the test screen, not out of it.
+    var modeBeforeHistory by remember { mutableStateOf(SpeedTestMode.SINGLE) }
+    var historyGuidFilter by remember { mutableStateOf(initialHistoryGuid) }
+    var networkFilter by remember { mutableStateOf<String?>(null) }
+    var activeGuid by remember { mutableStateOf<String?>(null) }
+    var favoriteGuids by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sources by remember { mutableStateOf<List<SourceOption>>(emptyList()) }
     var sourceId by remember { mutableStateOf(initialGroupId) }
     var guids by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -206,6 +229,10 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                 ?: loaded.firstOrNull()?.id.orEmpty()
         }
         history = withContext(Dispatchers.IO) { ConfigSpeedTest.loadHistory() }
+        activeGuid = withContext(Dispatchers.IO) { MmkvManager.getSelectServer() }
+        favoriteGuids = withContext(Dispatchers.IO) {
+            MmkvManager.decodeFavoriteGuids().toSet()
+        }
     }
 
     // The chosen source's configs: every guid (a whole-subscription run
@@ -260,6 +287,44 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
         SpeedTestMode.HISTORY -> emptyList()
     }
     val estimate = ConfigSpeedTest.estimate(targets.size)
+    val historyGuids = remember(history) { ConfigSpeedTest.guidsWithHistory(history) }
+
+    fun toggleFavorite(guid: String) {
+        scope.launch {
+            val nowFavorite = guid !in favoriteGuids
+            val done = withContext(Dispatchers.IO) {
+                MmkvManager.trySetFavorite(guid, nowFavorite)
+            }
+            if (done) {
+                favoriteGuids = withContext(Dispatchers.IO) {
+                    MmkvManager.decodeFavoriteGuids().toSet()
+                }
+            }
+        }
+    }
+
+    fun selectActive(guid: String) {
+        if (guid == activeGuid) return
+        scope.launch {
+            withContext(Dispatchers.IO) { MmkvManager.setSelectServer(guid) }
+            activeGuid = guid
+            // Same as tapping the config in the main list: a running
+            // tunnel restarts onto it, a stopped one just records it.
+            LauncherManager.restartService(context)
+            context.toastSuccess(R.string.speed_test_active)
+        }
+    }
+
+    fun openHistory() {
+        if (mode != SpeedTestMode.HISTORY) modeBeforeHistory = mode
+        mode = SpeedTestMode.HISTORY
+    }
+
+    fun leaveHistory() {
+        mode = modeBeforeHistory
+    }
+
+    BackHandler(enabled = mode == SpeedTestMode.HISTORY) { leaveHistory() }
 
     fun startRun() {
         if (running || targets.isEmpty()) return
@@ -313,6 +378,10 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                 running = false
                 progressLine = null
                 livePhase = null
+                // SaeidNG: the gauge falls back to zero when the test
+                // ends; the result stays only in the cards below it.
+                liveMbps = null
+                livePing = null
             }
         }
     }
@@ -371,7 +440,9 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.speed_test_title),
-                onBackClick = onBackClick,
+                onBackClick = {
+                    if (mode == SpeedTestMode.HISTORY) leaveHistory() else onBackClick()
+                },
                 isLoading = running || loading,
             )
         },
@@ -384,15 +455,12 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Text(
-                    text = stringResource(R.string.speed_test_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // SaeidNG: the three test modes share one row with short
+                // labels; History stands apart below them.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ) {
                     FilterChip(
                         selected = mode == SpeedTestMode.SINGLE,
                         onClick = { mode = SpeedTestMode.SINGLE },
@@ -403,33 +471,67 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                         onClick = { mode = SpeedTestMode.SUBSCRIPTION },
                         label = { Text(stringResource(R.string.speed_test_mode_subscription)) },
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = mode == SpeedTestMode.SELECTED,
                         onClick = { mode = SpeedTestMode.SELECTED },
                         label = { Text(stringResource(R.string.speed_test_mode_selected)) },
                     )
-                    FilterChip(
-                        selected = mode == SpeedTestMode.HISTORY,
-                        onClick = { mode = SpeedTestMode.HISTORY },
-                        label = {
-                            Text(
-                                stringResource(R.string.speed_test_history) +
-                                    if (history.isEmpty()) "" else " (${history.size})"
-                            )
-                        },
-                    )
                 }
+                Spacer(Modifier.height(8.dp))
+                FilterChip(
+                    selected = mode == SpeedTestMode.HISTORY,
+                    onClick = { openHistory() },
+                    label = {
+                        Text(
+                            stringResource(R.string.speed_test_history) +
+                                if (history.isEmpty()) "" else " (${history.size})"
+                        )
+                    },
+                )
             }
 
             if (mode == SpeedTestMode.HISTORY) {
+                val guidFiltered = historyGuidFilter?.let { guid ->
+                    ConfigSpeedTest.historyForGuid(history, guid)
+                } ?: history
+                val shownHistory = ConfigSpeedTest.sorted(
+                    ConfigSpeedTest.filterByNetwork(guidFiltered, networkFilter), sort
+                )
+                if (historyGuidFilter != null) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.speed_test_history_filtered,
+                                    guidFiltered.firstOrNull()?.configName
+                                        ?: rows.firstOrNull { it.guid == historyGuidFilter }?.name
+                                        ?: historyGuidFilter.orEmpty(),
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            TextButton(onClick = { historyGuidFilter = null }) {
+                                Text(stringResource(R.string.speed_test_history))
+                            }
+                        }
+                    }
+                }
                 item {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SortMenu(sort = sort, onSort = { sort = it })
+                        NetworkFilterMenu(
+                            networks = ConfigSpeedTest.historyNetworks(guidFiltered),
+                            selected = networkFilter,
+                            onSelect = { networkFilter = it },
+                        )
                         Spacer(Modifier.weight(1f))
                         OutlinedButton(
                             onClick = { confirmClearHistory = true },
@@ -437,13 +539,30 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                         ) { Text(stringResource(R.string.speed_test_clear_history)) }
                     }
                 }
-                if (history.isEmpty()) {
+                if (sort == ConfigSpeedTest.Sort.BEST) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.speed_test_score_formula),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (shownHistory.isEmpty()) {
                     item { Text(stringResource(R.string.speed_test_history_empty)) }
                 }
                 items(
-                    ConfigSpeedTest.sorted(history, sort),
+                    shownHistory,
                     key = { it.id },
-                ) { entry -> EntryCard(entry) }
+                ) { entry ->
+                    EntryCard(
+                        entry = entry,
+                        isFavorite = entry.guid in favoriteGuids,
+                        isActive = entry.guid == activeGuid,
+                        onToggleFavorite = { toggleFavorite(entry.guid) },
+                        onSelectActive = { selectActive(entry.guid) },
+                    )
+                }
             } else {
                 item {
                     SourceMenu(
@@ -494,8 +613,9 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             SpeedGauge(
-                                mbps = if (running) liveMbps
-                                else lastEntry?.downloadMbps ?: lastEntry?.uploadMbps,
+                                // Zero again once the test ends; the result
+                                // lives in the metric cards and result card.
+                                mbps = if (running) liveMbps else null,
                                 phase = livePhase,
                                 running = running,
                                 enabled = targets.isNotEmpty() && !loading,
@@ -543,18 +663,6 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            Text(
-                                text = stringResource(
-                                    R.string.speed_test_estimate,
-                                    estimate.configCount,
-                                    SpeedTestRunner.formatBytes(estimate.maxTotalBytes),
-                                    SpeedTestRunner.formatBytes(estimate.maxBytesPerConfig),
-                                    SpeedTestRunner.formatDuration(estimate.approxTotalSeconds),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
                             if (running) {
                                 progressLine?.let {
                                     Text(
@@ -575,7 +683,15 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                     }
                 }
                 if (runResults.isNotEmpty()) {
-                    items(runResults, key = { it.id }) { entry -> EntryCard(entry) }
+                    items(runResults, key = { it.id }) { entry ->
+                        EntryCard(
+                            entry = entry,
+                            isFavorite = entry.guid in favoriteGuids,
+                            isActive = entry.guid == activeGuid,
+                            onToggleFavorite = { toggleFavorite(entry.guid) },
+                            onSelectActive = { selectActive(entry.guid) },
+                        )
+                    }
                 }
                 if (guids.size > rows.size) {
                     item {
@@ -592,9 +708,24 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                     item { Text(stringResource(R.string.speed_test_no_configs)) }
                 }
                 items(shownRows, key = { it.guid }) { row ->
-                    Row(
+                    val isActive = row.guid == activeGuid
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .then(
+                                if (isActive) {
+                                    Modifier
+                                        .background(
+                                            MaterialTheme.colorScheme.primaryContainer
+                                                .copy(alpha = 0.55f)
+                                        )
+                                        .border(
+                                            2.dp, MaterialTheme.colorScheme.primary,
+                                            RoundedCornerShape(14.dp),
+                                        )
+                                } else Modifier
+                            )
                             .clickable(enabled = !running && mode != SpeedTestMode.SUBSCRIPTION) {
                                 when (mode) {
                                     SpeedTestMode.SINGLE -> singleGuid = row.guid
@@ -607,43 +738,69 @@ fun SpeedTestScreen(initialGroupId: String, initialGuid: String?, onBackClick: (
                                     else -> Unit
                                 }
                             }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                     ) {
-                        when (mode) {
-                            SpeedTestMode.SINGLE -> RadioButton(
-                                selected = singleGuid == row.guid,
-                                onClick = { singleGuid = row.guid },
-                                enabled = !running,
-                            )
-                            SpeedTestMode.SELECTED -> Checkbox(
-                                checked = row.guid in selectedGuids,
-                                onCheckedChange = { checked ->
-                                    selectedGuids = if (checked) {
-                                        selectedGuids + row.guid
-                                    } else {
-                                        selectedGuids - row.guid
-                                    }
-                                },
-                                enabled = !running,
-                            )
-                            else -> Spacer(Modifier.width(12.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                row.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (row.detail.isNotBlank()) {
-                                Text(
-                                    row.detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            when (mode) {
+                                SpeedTestMode.SINGLE -> RadioButton(
+                                    selected = singleGuid == row.guid,
+                                    onClick = { singleGuid = row.guid },
+                                    enabled = !running,
                                 )
+                                SpeedTestMode.SELECTED -> Checkbox(
+                                    checked = row.guid in selectedGuids,
+                                    onCheckedChange = { checked ->
+                                        selectedGuids = if (checked) {
+                                            selectedGuids + row.guid
+                                        } else {
+                                            selectedGuids - row.guid
+                                        }
+                                    },
+                                    enabled = !running,
+                                )
+                                else -> Spacer(Modifier.width(12.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        row.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isActive) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (isActive) ActiveBadge()
+                                    if (row.guid in historyGuids) SpeedHistoryBadge()
+                                }
+                                if (row.detail.isNotBlank()) {
+                                    Text(
+                                        row.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            FavoriteStarButton(
+                                isFavorite = row.guid in favoriteGuids,
+                                onToggle = { toggleFavorite(row.guid) },
+                            )
+                            if (!isActive) {
+                                TextButton(onClick = { selectActive(row.guid) }) {
+                                    Text(
+                                        stringResource(R.string.speed_test_set_active),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -769,12 +926,16 @@ private fun SpeedGauge(
                 Button(
                     onClick = onStop,
                     shape = CircleShape,
-                    modifier = Modifier.size(64.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    modifier = Modifier.size(68.dp),
                 ) {
                     Text(
-                        stringResource(R.string.action_stop_test),
-                        style = MaterialTheme.typography.labelMedium,
+                        stringResource(R.string.speed_test_stop),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             } else {
@@ -782,12 +943,15 @@ private fun SpeedGauge(
                     onClick = onGo,
                     enabled = enabled,
                     shape = CircleShape,
-                    modifier = Modifier.size(64.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    modifier = Modifier.size(68.dp),
                 ) {
                     Text(
                         stringResource(R.string.speed_test_go),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -892,6 +1056,7 @@ private fun SourceMenu(
 private fun SortMenu(sort: ConfigSpeedTest.Sort, onSort: (ConfigSpeedTest.Sort) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val labels = mapOf(
+        ConfigSpeedTest.Sort.BEST to stringResource(R.string.speed_test_sort_best),
         ConfigSpeedTest.Sort.NEWEST to stringResource(R.string.speed_test_sort_newest),
         ConfigSpeedTest.Sort.DOWNLOAD to stringResource(R.string.speed_test_sort_download),
         ConfigSpeedTest.Sort.UPLOAD to stringResource(R.string.speed_test_sort_upload),
@@ -915,26 +1080,163 @@ private fun SortMenu(sort: ConfigSpeedTest.Sort, onSort: (ConfigSpeedTest.Sort) 
     }
 }
 
+/** SaeidNG: the unmistakable "Active" pill on the selected config. */
 @Composable
-private fun EntryCard(entry: ConfigSpeedTest.Entry) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+internal fun ActiveBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.speed_test_active),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** SaeidNG: marks a config that already has speed-test history. */
+@Composable
+internal fun SpeedHistoryBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.speed_test_badge),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** SaeidNG: history filter by the connected network a result was measured on. */
+@Composable
+private fun NetworkFilterMenu(
+    networks: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val allLabel = stringResource(R.string.speed_test_network_all)
+    val unknownLabel = stringResource(R.string.speed_test_network_unknown)
+    fun label(network: String?): String = when (network) {
+        null -> allLabel
+        "Unknown" -> unknownLabel
+        else -> network
+    }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, enabled = networks.isNotEmpty()) {
+            Text(label(selected), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 420.dp),
+        ) {
+            DropdownMenuItem(
+                text = { Text(allLabel) },
+                onClick = {
+                    expanded = false
+                    onSelect(null)
+                },
+            )
+            networks.forEach { network ->
+                DropdownMenuItem(
+                    text = { Text(label(network)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(network)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryCard(
+    entry: ConfigSpeedTest.Entry,
+    isFavorite: Boolean = false,
+    isActive: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onSelectActive: () -> Unit = {},
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isActive) {
+                    Modifier.border(
+                        2.dp, MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(12.dp),
+                    )
+                } else Modifier
+            ),
+        colors = if (isActive) {
+            androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            )
+        } else {
+            androidx.compose.material3.CardDefaults.cardColors()
+        },
+    ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                entry.configName.ifBlank { entry.guid },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    entry.configName.ifBlank { entry.guid },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isActive) ActiveBadge()
+                ConfigSpeedTest.score(entry)?.let { score ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.speed_test_score, score.toInt()
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                FavoriteStarButton(isFavorite = isFavorite, onToggle = onToggleFavorite)
+            }
+            val unknownNetwork = stringResource(R.string.speed_test_network_unknown)
             val specs = listOfNotNull(
                 entry.subscriptionName.takeIf { it.isNotBlank() },
                 entry.protocol.takeIf { it.isNotBlank() },
                 entry.server.takeIf { it.isNotBlank() },
                 entry.network,
                 entry.security,
+                entry.connectedNetwork?.takeIf { it != "Unknown" } ?: unknownNetwork,
                 formatDate(entry.testedAtMillis),
             ).joinToString(" · ")
             Text(
@@ -986,6 +1288,16 @@ private fun EntryCard(entry: ConfigSpeedTest.Entry) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            if (!isActive) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onSelectActive) {
+                        Text(stringResource(R.string.speed_test_set_active))
+                    }
+                }
+            }
         }
     }
 }
@@ -995,4 +1307,4 @@ private fun formatMbps(mbps: Double?): String =
 
 private fun formatDate(millis: Long): String? =
     if (millis <= 0) null
-    else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+    else SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()).format(Date(millis))
