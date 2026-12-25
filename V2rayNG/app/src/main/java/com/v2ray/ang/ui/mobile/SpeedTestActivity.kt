@@ -334,37 +334,6 @@ fun SpeedTestScreen(
 
     BackHandler(enabled = mode == SpeedTestMode.HISTORY) { leaveHistory() }
 
-    // SaeidNG: the Wi-Fi name (SSID) needs the Location permission on
-    // Android. Ask once, explained, only when a test is about to run on
-    // Wi-Fi; declining just records "Wi-Fi" as before.
-    val wifiNameLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { startRun() }
-
-    fun onWifi(): Boolean = try {
-        val connectivity =
-            context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
-                as? ConnectivityManager
-        connectivity?.allNetworks?.any { network ->
-            connectivity.getNetworkCapabilities(network)?.let { capabilities ->
-                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-            } == true
-        } == true
-    } catch (e: Exception) {
-        false
-    }
-
-    fun maybeAskWifiNameThenStart() {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val asked = MmkvManager.decodeSettingsBool(
-            AppConfig.PREF_SPEED_TEST_WIFI_NAME_ASKED, false
-        )
-        if (!granted && !asked && onWifi()) confirmWifiName = true else startRun()
-    }
-
     fun startRun() {
         if (running || targets.isEmpty()) return
         val batch = targets
@@ -424,6 +393,38 @@ fun SpeedTestScreen(
             }
         }
     }
+
+    // SaeidNG: the Wi-Fi name (SSID) needs the Location permission on
+    // Android. Ask once, explained, only when a test is about to run on
+    // Wi-Fi; declining just records "Wi-Fi" as before.
+    val wifiNameLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { startRun() }
+
+    fun onWifi(): Boolean = try {
+        val connectivity =
+            context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager
+        connectivity?.allNetworks?.any { network ->
+            connectivity.getNetworkCapabilities(network)?.let { capabilities ->
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                    !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            } == true
+        } == true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun maybeAskWifiNameThenStart() {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val asked = MmkvManager.decodeSettingsBool(
+            AppConfig.PREF_SPEED_TEST_WIFI_NAME_ASKED, false
+        )
+        if (!granted && !asked && onWifi()) confirmWifiName = true else startRun()
+    }
+
 
     if (confirmStart) {
         AlertDialog(
