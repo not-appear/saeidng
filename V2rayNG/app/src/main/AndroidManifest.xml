@@ -192,8 +192,11 @@
         <activity
             android:name=".ui.mobile.DiagnosticsActivity"
             android:exported="false" />
+        <!-- SaeidNG: configChanges keeps a running speed test alive across
+             rotation instead of recreating the activity and cancelling it. -->
         <activity
             android:name=".ui.mobile.SpeedTestActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
         <activity
             android:name=".ui.mobile.RoutingSettingActivity"

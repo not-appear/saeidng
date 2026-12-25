@@ -253,8 +253,42 @@ object ConfigSpeedTest {
     fun guidsWithHistory(history: List<Entry>): Set<String> =
         history.mapTo(mutableSetOf()) { it.guid }
 
+    /**
+     * SaeidNG: each config's best total score across its history, for the
+     * main-list badge ("Score 39" instead of a plain "Speed" mark).
+     * Configs whose tests all failed have no score and are absent.
+     */
+    fun bestScores(history: List<Entry>): Map<String, Int> {
+        val best = mutableMapOf<String, Int>()
+        for (entry in history) {
+            val value = score(entry)?.toInt() ?: continue
+            if (value > (best[entry.guid] ?: -1)) best[entry.guid] = value
+        }
+        return best
+    }
+
+    /**
+     * SaeidNG: batch test order — configs never tested first, already
+     * tested ones go to the end of the queue, each group keeping its
+     * list order, so re-running a subscription covers new ground first.
+     */
+    fun orderForTest(guids: List<String>, testedGuids: Set<String>): List<String> =
+        guids.filter { it !in testedGuids } + guids.filter { it in testedGuids }
+
     private var cachedHistoryRaw: String? = null
     private var cachedHistoryGuids: Set<String> = emptySet()
+    private var cachedBestScores: Map<String, Int> = emptyMap()
+
+    @Synchronized
+    private fun refreshHistoryCache() {
+        val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_SPEED_TEST_HISTORY)
+        if (raw != cachedHistoryRaw) {
+            cachedHistoryRaw = raw
+            val history = parseHistory(raw)
+            cachedHistoryGuids = guidsWithHistory(history)
+            cachedBestScores = bestScores(history)
+        }
+    }
 
     /**
      * SaeidNG: [guidsWithHistory] of the stored history, cached on the
@@ -262,12 +296,15 @@ object ConfigSpeedTest {
      */
     @Synchronized
     fun storedGuidsWithHistory(): Set<String> {
-        val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_SPEED_TEST_HISTORY)
-        if (raw != cachedHistoryRaw) {
-            cachedHistoryRaw = raw
-            cachedHistoryGuids = guidsWithHistory(parseHistory(raw))
-        }
+        refreshHistoryCache()
         return cachedHistoryGuids
+    }
+
+    /** SaeidNG: [bestScores] of the stored history, cached like above. */
+    @Synchronized
+    fun storedBestScores(): Map<String, Int> {
+        refreshHistoryCache()
+        return cachedBestScores
     }
 
     fun serializeHistory(history: List<Entry>): String = JsonArray().apply {
@@ -586,8 +623,19 @@ class SpeedTestRunner(private val context: Context) {
         val port = try {
             CoreNativeManager.openExit(context, exitConfig)
         } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "SpeedTest: exit did not open for guid=$guid", e)
-            return base.copy(error = "Could not start the test tunnel: ${e.message ?: e.javaClass.simpleName}")
+            // SaeidNG: a previous run interrupted before its cleanup (the
+            // phone rotated, the screen went away) could leave the exit
+            // open, and every later test then failed with "the exit is
+            // open for another core". Close whatever is held and retry
+            // once, so one interrupted test cannot wedge the rest.
+            LogUtil.w(AppConfig.TAG, "SpeedTest: exit did not open for guid=$guid, closing and retrying", e)
+            try {
+                CoreNativeManager.closeExit()
+                CoreNativeManager.openExit(context, exitConfig)
+            } catch (retry: Exception) {
+                LogUtil.w(AppConfig.TAG, "SpeedTest: exit still did not open for guid=$guid", retry)
+                return base.copy(error = "Could not start the test tunnel: ${retry.message ?: retry.javaClass.simpleName}")
+            }
         }
         try {
             // A dead tunnel must not hang the batch: ping/meta time out on
@@ -603,7 +651,13 @@ class SpeedTestRunner(private val context: Context) {
             cancelConnections()
             throw e
         } finally {
-            withContext(Dispatchers.IO) { CoreNativeManager.closeExit() }
+            // SaeidNG: NonCancellable is the whole point — in a cancelled
+            // coroutine a plain withContext throws before running, so the
+            // exit stayed open and every later test failed with "the
+            // exit is open for another core".
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                CoreNativeManager.closeExit()
+            }
         }
     }
 

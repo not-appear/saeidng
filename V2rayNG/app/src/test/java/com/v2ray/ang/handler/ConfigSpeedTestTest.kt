@@ -199,6 +199,31 @@ class ConfigSpeedTestTest {
     )
 
     @Test
+    fun bestScores_keepsEachConfigsBestAndSkipsFailures() {
+        val history = listOf(
+            entry("a", 1_000, 10.0, 1.0, 300.0),
+            entry("a", 2_000, 100.0, 20.0, 100.0),
+            entry("b", 3_000, null, null, null),
+        )
+        val scores = ConfigSpeedTest.bestScores(history)
+        assertEquals(
+            ConfigSpeedTest.score(history[1])!!.toInt(), scores["guid-a"]
+        )
+        assertEquals(null, scores["guid-b"])
+    }
+
+    @Test
+    fun orderForTest_untestedFirstTestedLastStable() {
+        val guids = listOf("a", "b", "c", "d", "e")
+        assertEquals(
+            listOf("b", "d", "e", "a", "c"),
+            ConfigSpeedTest.orderForTest(guids, setOf("a", "c")),
+        )
+        assertEquals(guids, ConfigSpeedTest.orderForTest(guids, emptySet()))
+        assertEquals(guids, ConfigSpeedTest.orderForTest(guids, guids.toSet()))
+    }
+
+    @Test
     fun history_roundtripsThroughTheStoredForm() {
         val history = listOf(
             entry("a", 1_700_000_000_000, 42.5, 12.25, 98.0, connectedNetwork = "Wi-Fi · Home"),
