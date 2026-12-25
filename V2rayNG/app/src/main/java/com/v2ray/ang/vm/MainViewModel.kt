@@ -448,6 +448,8 @@ class MainViewModel(
             MainAction.StopTest -> cancelAllPing()
             MainAction.SmartSelect -> smartSelect()
             MainAction.ToggleIranPreset -> toggleIranPreset()
+            // SaeidNG: handled in MainActivity, which opens the speed test.
+            is MainAction.SpeedTestServer -> Unit
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
