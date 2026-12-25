@@ -990,17 +990,15 @@
     <!-- SaeidNG: in-app speed test -->
     <string name="menu_speed_test">Speed test</string>
     <string name="speed_test_title">Speed test</string>
-    <string name="speed_test_hint">Measures download, upload and ping through each config\'s own tunnel (a few seconds and a few MB per config). Your active connection is not changed.</string>
-    <string name="speed_test_mode_single">Single config</string>
-    <string name="speed_test_mode_subscription">Whole subscription</string>
-    <string name="speed_test_mode_selected">Selected configs</string>
+    <string name="speed_test_mode_single">Single</string>
+    <string name="speed_test_mode_subscription">Whole sub</string>
+    <string name="speed_test_mode_selected">Selected</string>
     <string name="speed_test_source">Subscription</string>
     <string name="speed_test_search">Search configs</string>
     <string name="speed_test_select_all">Select all shown</string>
     <string name="speed_test_clear_selection">Clear selection</string>
     <string name="speed_test_list_capped">Showing the first %1$d configs of %2$d. Search to narrow the list; “Whole subscription” still tests all of them.</string>
     <string name="speed_test_no_configs">No configs here.</string>
-    <string name="speed_test_estimate">%1$d config(s) · up to about %2$s of data in total (max %3$s per config) · about %4$s</string>
     <string name="speed_test_start">Start speed test</string>
     <string name="speed_test_confirm_title">Start speed test?</string>
     <string name="speed_test_confirm_body">%1$d configs will be tested one by one. This can use up to about %2$s of data and take about %3$s. You can stop at any time; finished results are kept.</string>
@@ -1026,4 +1024,16 @@
     <string name="speed_test_mbps">Mbps</string>
     <string name="speed_test_ms">ms</string>
     <string name="speed_test_exit_line">Exit: %1$s</string>
+    <string name="speed_test_stop">STOP</string>
+    <string name="speed_test_active">Active</string>
+    <string name="speed_test_set_active">Set active</string>
+    <string name="speed_test_score">Score %1$d</string>
+    <string name="speed_test_sort_best">Best overall</string>
+    <string name="speed_test_score_formula">Score: 55% download + 30% upload (log-scaled to 500 Mbps) + 15% ping quality. Failed tests come last.</string>
+    <string name="speed_test_network_all">All networks</string>
+    <string name="speed_test_network_unknown">Unknown network</string>
+    <string name="speed_test_history_for_config">Speed test history</string>
+    <string name="speed_test_history_filtered">History for %1$s</string>
+    <string name="speed_test_badge">Speed</string>
+    <string name="acc_speed_test_history">Has speed test history</string>
 </resources>
