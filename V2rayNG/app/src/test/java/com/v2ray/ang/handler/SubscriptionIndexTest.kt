@@ -871,6 +871,8 @@ class SubscriptionIndexTest {
                 profileValues[it.getArgument(0)] = it.getArgument(1)
                 true
             }
+            // No local proxy port: the update fetches the new subscription directly from the test server.
+            whenever(settings.decodeString("pref_socks_port")).thenReturn("0")
 
             val result = mockStatic(Log::class.java).use {
                 mockStatic(TextUtils::class.java).use { textUtils ->
@@ -887,7 +889,7 @@ class SubscriptionIndexTest {
             }
 
             assertEquals(0 to 1, result)
-            assertEquals(listOf("/new"), requestedPaths.toList())
+            assertEquals(listOf("/new"), requestedPaths.toList(), "requested paths: $requestedPaths")
             assertEquals("""["p1"]""", mainValues["SUB_SERVERS_a"])
             assertEquals(321L, JsonUtil.fromJson(affiliationValues.getValue("p1"), ServerAffiliationInfo::class.java)?.testDelayMillis)
             val newSubId = MmkvManager.decodeSubsList().single { it != "a" }
