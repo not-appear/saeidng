@@ -40,6 +40,7 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     ExportAll(R.string.title_export_all),
     LocateSelected(R.string.title_locate_selected_config),
     SortByTestResults(R.string.title_sort_by_test_results),
+    SortBySpeedScore(R.string.title_sort_by_speed_score),
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
     // SaeidNG: ported from SaeidN.
@@ -95,8 +96,16 @@ fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) {
     AppDropdownMenuItemsWithLabel(
         items = MainMoreMenuAction.entries,
         label = { action ->
-            if (action == MainMoreMenuAction.IranPresetToggle) iranPresetLabel
-            else stringResource(action.labelRes)
+            when (action) {
+                MainMoreMenuAction.IranPresetToggle -> iranPresetLabel
+                // SaeidNG: show whether speed-score sorting is kept on.
+                MainMoreMenuAction.SortBySpeedScore -> stringResource(action.labelRes) +
+                    if (com.v2ray.ang.handler.MmkvManager.decodeSettingsBool(
+                            com.v2ray.ang.AppConfig.PREF_SORT_BY_SPEED_SCORE, false
+                        )
+                    ) " ✓" else ""
+                else -> stringResource(action.labelRes)
+            }
         },
         onSelected = onSelected
     )

@@ -344,6 +344,18 @@ fun SpeedTestScreen(
         }
     }
 
+    fun selectActive(guid: String) {
+        if (guid == activeGuid) return
+        scope.launch {
+            withContext(Dispatchers.IO) { MmkvManager.setSelectServer(guid) }
+            activeGuid = guid
+            // Same as tapping the config in the main list: a running
+            // tunnel restarts onto it, a stopped one just records it.
+            LauncherManager.restartService(context)
+            context.toastSuccess(R.string.speed_test_active)
+        }
+    }
+
     fun selectActiveEntry(entry: ConfigSpeedTest.Entry) {
         scope.launch {
             val (guid, remapped) = withContext(Dispatchers.IO) {
@@ -369,17 +381,6 @@ fun SpeedTestScreen(
         }
     }
 
-    fun selectActive(guid: String) {
-        if (guid == activeGuid) return
-        scope.launch {
-            withContext(Dispatchers.IO) { MmkvManager.setSelectServer(guid) }
-            activeGuid = guid
-            // Same as tapping the config in the main list: a running
-            // tunnel restarts onto it, a stopped one just records it.
-            LauncherManager.restartService(context)
-            context.toastSuccess(R.string.speed_test_active)
-        }
-    }
 
     fun openHistory() {
         if (mode != SpeedTestMode.HISTORY) modeBeforeHistory = mode

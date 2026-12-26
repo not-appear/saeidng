@@ -82,6 +82,8 @@ sealed interface MainAction {
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
+    /** SaeidNG: toggle keeping the subscription sorted by speed-test score. */
+    data object SortBySpeedScore : MainAction
     data object UpdateSubscriptions : MainAction
     data object ExportAll : MainAction
 

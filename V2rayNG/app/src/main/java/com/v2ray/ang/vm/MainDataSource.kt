@@ -77,6 +77,8 @@ interface MainDataSource : Closeable {
     // persists for its results, so a later group read shows it.
     fun recordServerTestDelay(guid: String, delayMillis: Long)
     fun sortByTestResultsForSub(subId: String)
+    fun sortBySpeedScoreForSub(subId: String) = Unit
+    fun sortFavoritesBySpeedScore() = Unit
     fun getSubsList(): List<String>
 
     suspend fun importBatchConfig(
