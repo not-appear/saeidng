@@ -669,6 +669,18 @@ object AngConfigManager {
      *
      * @param subId The subscription ID.
      */
+    /**
+     * SaeidNG: sorts one subscription by best speed-test score, highest
+     * first; configs never speed-tested (or all failed) go last, keeping
+     * their relative order. The new order is stored, so it persists.
+     */
+    fun sortBySpeedScoreForSub(subId: String) {
+        val scores = ConfigSpeedTest.storedBestScores()
+        MmkvManager.trySortServerList(subId) { guid ->
+            scores[guid]?.let { -it.toLong() } ?: Long.MAX_VALUE
+        }
+    }
+
     fun sortByTestResultsForSub(subId: String) {
         // PattNG: the list as stored under the profile index lock, so that a profile an update stored, or a delete of the
         // subscription removed, meanwhile, is not undone; a refusal is logged there.

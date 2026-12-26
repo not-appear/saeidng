@@ -455,6 +455,7 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
+            MainAction.SortBySpeedScore -> sortBySpeedScoreAsync()
             // SaeidNG: Favorites is no subscription to update; like "All", it updates them all.
             MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(
                 uiState.value.selectedGroupId
@@ -522,6 +523,15 @@ class MainViewModel(
 
     /** SaeidNG: re-read speed-test scores into already-built rows (returning from Speed test). */
     fun refreshSpeedTestBadges() {
+        // SaeidNG: with speed-score sorting kept on, new results re-order
+        // the group on screen before its badges refresh.
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SORT_BY_SPEED_SCORE, false)) {
+            sortBySpeedScoreInternal()
+            viewModelScope.launch(ioDispatcher) {
+                cacheMutex.withLock { groupDataCache.clear() }
+                setupGroupTab(forceRefresh = true).join()
+            }
+        }
         val guids = com.v2ray.ang.handler.ConfigSpeedTest.storedGuidsWithHistory()
         val scores = com.v2ray.ang.handler.ConfigSpeedTest.storedBestScores()
         groupUiFlows.values.forEach { flow ->
@@ -1184,6 +1194,46 @@ class MainViewModel(
             listOf(uiState.value.selectedGroupId)
         }
         subs.forEach { sortByTestResultsForSub(it) }
+    }
+
+    /**
+     * SaeidNG: toggles keeping subscriptions sorted by best speed-test
+     * score (highest first, untested last). The choice persists; turning
+     * it on sorts now, and returning from Speed test re-sorts with the
+     * new scores. Turning it off leaves the current order as it stands.
+     */
+    private fun sortBySpeedScoreAsync() {
+        launchLoading {
+            withContext(ioDispatcher) {
+                try {
+                    val enabled = !MmkvManager.decodeSettingsBool(
+                        AppConfig.PREF_SORT_BY_SPEED_SCORE, false
+                    )
+                    MmkvManager.encodeSettings(AppConfig.PREF_SORT_BY_SPEED_SCORE, enabled)
+                    if (enabled) sortBySpeedScoreInternal()
+                    cacheMutex.withLock { groupDataCache.clear() }
+                    setupGroupTab(forceRefresh = true).join()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Sort by speed score failed", e)
+                    toastError(R.string.toast_failure)
+                }
+            }
+        }
+    }
+
+    private fun sortBySpeedScoreInternal() {
+        if (uiState.value.selectedGroupId == AppConfig.FAVORITES_GROUP_ID) {
+            dataSource.sortFavoritesBySpeedScore()
+            return
+        }
+        val subs = if (uiState.value.selectedGroupId.isEmpty()) {
+            getSubsList()
+        } else {
+            listOf(uiState.value.selectedGroupId)
+        }
+        subs.forEach { dataSource.sortBySpeedScoreForSub(it) }
     }
 
     fun subscriptionIdChanged(id: String) {
