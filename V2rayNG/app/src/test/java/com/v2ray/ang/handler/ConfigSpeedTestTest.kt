@@ -1,6 +1,8 @@
 package com.v2ray.ang.handler
 
 import com.google.gson.JsonParser
+import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.dto.entities.ProfileItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -377,5 +379,30 @@ class ConfigSpeedTestTest {
         assertNull(ConfigSpeedTest.parseExitInfo("not json"))
         assertNull(ConfigSpeedTest.parseTrace("fl=1\n"))
         assertTrue(ConfigSpeedTest.parseExitInfo("""{"country": "DE"}""") != null)
+    }
+
+    @Test
+    fun resolveEntryGuid_rematchesStaleGuidByIdentity() {
+        fun profile(name: String, server: String) = ProfileItem(
+            configType = EConfigType.VLESS,
+            remarks = name,
+            server = server,
+            serverPort = "443",
+        )
+        val stale = entry("a", 100, 10.0, 5.0, 100.0)
+        val candidates = listOf(
+            Triple("new-guid", profile("Config a", "example.com"), "My Host"),
+            Triple("other", profile("Config a", "other.example.com"), "My Host"),
+        )
+        // The recorded guid is gone; name+protocol+server+subscription wins.
+        assertEquals("new-guid", ConfigSpeedTest.resolveEntryGuid(stale, candidates))
+        // A live guid resolves to itself.
+        assertEquals(
+            "new-guid",
+            ConfigSpeedTest.resolveEntryGuid(stale.copy(guid = "new-guid"), candidates),
+        )
+        // Ambiguous name-only matches never guess.
+        val ambiguous = stale.copy(server = "gone.example.com:443", subscriptionName = "Gone")
+        assertNull(ConfigSpeedTest.resolveEntryGuid(ambiguous, candidates))
     }
 }
