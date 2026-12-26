@@ -843,6 +843,8 @@ class SubscriptionIndexTest {
                         server.accept().use { socket ->
                             val reader = socket.getInputStream().bufferedReader()
                             val requestLine = reader.readLine().orEmpty()
+                            // OkHttp may open a speculative connection it never sends a request on.
+                            if (requestLine.isBlank()) return@use
                             requestedPaths += requestLine.split(' ').getOrNull(1).orEmpty()
                             while (true) {
                                 val line = reader.readLine()
