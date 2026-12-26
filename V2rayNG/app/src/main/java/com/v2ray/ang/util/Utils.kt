@@ -242,9 +242,10 @@ object Utils {
         if (value.isNullOrEmpty()) return false
 
         return try {
-            Patterns.WEB_URL.matcher(value).matches() ||
-                    Patterns.DOMAIN_NAME.matcher(value).matches() ||
-                    URLUtil.isValidUrl(value)
+            // SaeidNG: URLUtil first, so a Patterns failure cannot reject a plain http(s) URL.
+            URLUtil.isValidUrl(value) ||
+                    Patterns.WEB_URL.matcher(value).matches() ||
+                    Patterns.DOMAIN_NAME.matcher(value).matches()
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to validate URL", e)
             false
