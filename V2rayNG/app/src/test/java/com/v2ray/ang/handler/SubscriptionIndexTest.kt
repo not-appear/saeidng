@@ -898,6 +898,7 @@ class SubscriptionIndexTest {
                 }
             }
 
+            System.err.println("import-only test requested paths: $requestedPaths")
             assertEquals(0 to 1, result)
             // Retries may repeat the new subscription's request; the old one must never be fetched.
             assertTrue(requestedPaths.isNotEmpty() && requestedPaths.all { it == "/new" }, "requested paths: $requestedPaths")
