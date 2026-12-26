@@ -250,7 +250,10 @@ object HttpUtil {
             .followRedirects(followRedirects)
             .followSslRedirects(followRedirects)
 
-        if (httpPort != 0) {
+        if (httpPort == 0) {
+            // SaeidNG: a direct fetch is direct; do not let a system proxy selector reroute it.
+            builder.proxy(Proxy.NO_PROXY)
+        } else {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                 builder.proxyAuthenticator { _, response ->
