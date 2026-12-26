@@ -211,6 +211,8 @@ fun MainScreen(
             MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
             MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                            MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
+            MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
             MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)

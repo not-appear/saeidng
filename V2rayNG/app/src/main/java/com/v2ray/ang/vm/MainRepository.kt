@@ -226,6 +226,14 @@ class MainRepository(
         AngConfigManager.sortByTestResultsForSub(subId)
     }
 
+    override fun sortBySpeedScoreForSub(subId: String) {
+        AngConfigManager.sortBySpeedScoreForSub(subId)
+    }
+
+    override fun sortFavoritesBySpeedScore() {
+        MmkvManager.trySortFavoritesBySpeedScore()
+    }
+
     override fun getSubsList(): List<String> = MmkvManager.decodeSubsList()
 
     override suspend fun importBatchConfig(

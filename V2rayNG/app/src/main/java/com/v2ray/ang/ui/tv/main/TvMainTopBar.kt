@@ -258,6 +258,7 @@ private fun MainMoreMenuAction.dispatch(
         MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
         MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
         MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+        MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
         MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
         MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
         MainMoreMenuAction.UpdateSubscriptions -> onUpdateSubscriptions()

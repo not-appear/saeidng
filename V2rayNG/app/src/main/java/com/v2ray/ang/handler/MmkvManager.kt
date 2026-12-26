@@ -1388,6 +1388,21 @@ object MmkvManager {
         sorted == entries || encodeFavoriteEntries(sorted)
     }
 
+    /**
+     * SaeidNG: orders the favorites by best speed-test score, highest
+     * first, untested last in starred order. Only entry order changes.
+     */
+    fun trySortFavoritesBySpeedScore(): Boolean = withProfileIndexLock {
+        val (entries, resolved) = resolveFavoritesLocked()
+        val resolvedSet = resolved.toSet()
+        val scores = ConfigSpeedTest.storedBestScores()
+        val sorted = entries.sortedBy { entry ->
+            if (entry.guid !in resolvedSet) Long.MAX_VALUE
+            else scores[entry.guid]?.let { -it.toLong() } ?: Long.MAX_VALUE
+        }
+        sorted == entries || encodeFavoriteEntries(sorted)
+    }
+
     //endregion
 
     /**
