@@ -12,6 +12,7 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.util.HttpUtil
+import com.v2ray.ang.util.Utils
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -901,6 +902,18 @@ class SubscriptionIndexTest {
                         urlUtil.`when`<Boolean> { URLUtil.isHttpsUrl(any()) }.thenReturn(false)
                         urlUtil.`when`<Boolean> { URLUtil.isHttpUrl(any()) }.thenReturn(true)
                         urlUtil.`when`<Boolean> { URLUtil.isValidUrl(any()) }.thenReturn(true)
+                        System.err.println(
+                            "import-only checks: empty=${TextUtils.isEmpty(newUrl)} valid=${Utils.isValidUrl(newUrl)} " +
+                                "sub=${Utils.isValidSubUrl(newUrl)} httpPort=${SettingsManager.getHttpPort()} " +
+                                "user=${SettingsManager.getSocksUsername()}"
+                        )
+                        val probe2 = runCatching {
+                            HttpUtil.getUrlContentWithUserAgent(
+                                UrlContentRequest(url = "http://127.0.0.1:${server.localPort}/probe2", httpPort = SettingsManager.getHttpPort())
+                            )
+                        }
+                        System.err.println("import-only probe2: ${probe2.map { it.length }} paths=$requestedPaths")
+                        requestedPaths.clear()
                         AngConfigManager.importBatchConfig(newUrl, "", append = false)
                     }
                 }
