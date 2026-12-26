@@ -76,6 +76,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.ConfigSpeedTest
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SpeedTestRunner
@@ -308,6 +309,62 @@ fun SpeedTestScreen(
                 favoriteGuids = withContext(Dispatchers.IO) {
                     MmkvManager.decodeFavoriteGuids().toSet()
                 }
+            } else {
+                context.toastError(R.string.speed_test_config_gone)
+            }
+        }
+    }
+
+    // SaeidNG: a history/results entry can carry a guid a subscription
+    // update or backup restore replaced; re-match it to the config as it
+    // stands now (and point the history at it) before starring, so the
+    // star lands in Favorites instead of silently doing nothing.
+    fun toggleFavoriteEntry(entry: ConfigSpeedTest.Entry) {
+        scope.launch {
+            val (guid, remapped) = withContext(Dispatchers.IO) {
+                val current = ConfigSpeedTest.resolveCurrentGuid(entry)
+                val updated = if (current != null && current != entry.guid) {
+                    ConfigSpeedTest.remapHistoryGuid(entry.guid, current)
+                } else {
+                    null
+                }
+                current to updated
+            }
+            if (guid != null && remapped != null) {
+                history = remapped
+                runResults = runResults.map {
+                    if (it.guid == entry.guid) it.copy(guid = guid) else it
+                }
+            }
+            if (guid == null) {
+                context.toastError(R.string.speed_test_config_gone)
+            } else {
+                toggleFavorite(guid)
+            }
+        }
+    }
+
+    fun selectActiveEntry(entry: ConfigSpeedTest.Entry) {
+        scope.launch {
+            val (guid, remapped) = withContext(Dispatchers.IO) {
+                val current = ConfigSpeedTest.resolveCurrentGuid(entry)
+                val updated = if (current != null && current != entry.guid) {
+                    ConfigSpeedTest.remapHistoryGuid(entry.guid, current)
+                } else {
+                    null
+                }
+                current to updated
+            }
+            if (guid != null && remapped != null) {
+                history = remapped
+                runResults = runResults.map {
+                    if (it.guid == entry.guid) it.copy(guid = guid) else it
+                }
+            }
+            if (guid == null) {
+                context.toastError(R.string.speed_test_config_gone)
+            } else {
+                selectActive(guid)
             }
         }
     }
@@ -684,8 +741,8 @@ fun SpeedTestScreen(
                         entry = entry,
                         isFavorite = entry.guid in favoriteGuids,
                         isActive = entry.guid == activeGuid,
-                        onToggleFavorite = { toggleFavorite(entry.guid) },
-                        onSelectActive = { selectActive(entry.guid) },
+                        onToggleFavorite = { toggleFavoriteEntry(entry) },
+                        onSelectActive = { selectActiveEntry(entry) },
                     )
                 }
             } else {
@@ -805,8 +862,8 @@ fun SpeedTestScreen(
                             entry = entry,
                             isFavorite = entry.guid in favoriteGuids,
                             isActive = entry.guid == activeGuid,
-                            onToggleFavorite = { toggleFavorite(entry.guid) },
-                            onSelectActive = { selectActive(entry.guid) },
+                            onToggleFavorite = { toggleFavoriteEntry(entry) },
+                            onSelectActive = { selectActiveEntry(entry) },
                         )
                     }
                 }
