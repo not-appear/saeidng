@@ -133,6 +133,12 @@ fun SubscriptionUpdateDialog(
         },
         text = {
             Column {
+                // SaeidNG: warn that updating replaces configs before the selected subscriptions update.
+                Text(
+                    text = stringResource(R.string.confirm_update_all_subscriptions),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
                 if (subscriptions.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier

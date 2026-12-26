@@ -367,27 +367,49 @@ object MmkvManager {
             } else {
                 decodeServerList(subscriptionId).toList()
             }
+            val replacedProfiles = replacedServers.associateWith(::decodeServerConfig)
+            // SaeidNG: a subscription update reuses matched GUIDs, preserving ping/speed history and,
+            // where the match identifies a manual edit, the stored profile itself; see ProfileReplacement.
+            val merged = if (append) {
+                ProfileReplacement.MergedProfiles(profiles, rawConfigs, emptySet())
+            } else {
+                ProfileReplacement.mergeReplacement(
+                    replacedProfiles = replacedProfiles,
+                    profiles = profiles,
+                    replacedRawConfigs = replacedServers.mapNotNull { guid ->
+                        if (replacedProfiles[guid]?.configType != EConfigType.CUSTOM) null
+                        else decodeServerRaw(guid)?.let { guid to it }
+                    }.toMap(),
+                    rawConfigs = rawConfigs,
+                )
+            }
+            val effectiveProfiles = merged.profiles
+            val effectiveRawConfigs = merged.rawConfigs
             val previousSelection = getSelectServer()
             val selectedProfile = if (!append &&
                 previousSelection != null &&
                 previousSelection in replacedServers
             ) {
-                decodeServerConfig(previousSelection)
+                replacedProfiles[previousSelection]
             } else {
                 null
             }
-            val replacementSelection = ProfileReplacement.findSelectedReplacement(
-                profiles = profiles,
-                currentSelection = previousSelection,
-                selectedProfile = selectedProfile,
-            )
+            val replacementSelection = if (previousSelection != null && previousSelection in effectiveProfiles) {
+                null // The selected GUID was reused; the stored selection already names it.
+            } else {
+                ProfileReplacement.findSelectedReplacement(
+                    profiles = effectiveProfiles,
+                    currentSelection = previousSelection,
+                    selectedProfile = selectedProfile,
+                )
+            }
 
-            profiles.forEach { (guid, profile) ->
+            effectiveProfiles.forEach { (guid, profile) ->
                 requireStorageWrite(
                     profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
                     "Failed to save profile payload",
                 )
-                rawConfigs[guid]?.let { raw ->
+                effectiveRawConfigs[guid]?.let { raw ->
                     requireStorageWrite(
                         serverRawStorage.encode(guid, raw),
                         "Failed to save raw profile payload",
@@ -399,12 +421,12 @@ object MmkvManager {
                 decodeServerList(subscriptionId)
             } else {
                 ProfileReplacement.findKeptGroups(
-                    replacedProfiles = replacedServers.associateWith(::decodeServerConfig),
-                    profiles = profiles.values,
+                    replacedProfiles = replacedProfiles,
+                    profiles = effectiveProfiles.values,
                 ).toMutableList()
             }
             val indexedServers = serverList.toHashSet()
-            profiles.keys.forEach { guid ->
+            effectiveProfiles.keys.forEach { guid ->
                 if (indexedServers.add(guid)) {
                     serverList.add(0, guid)
                 }
@@ -419,6 +441,9 @@ object MmkvManager {
                     "Failed to update selected profile",
                 )
             }
+            // A reused GUID whose incoming profile has no raw payload must not keep the replaced raw payload.
+            merged.reusedGuids.filter { it !in effectiveRawConfigs }
+                .forEach { serverRawStorage.removeValueForKey(it) }
             if (replacedServers.isEmpty()) return@withProfileIndexLock
 
             val protectedServer = replacementSelection ?: previousSelection

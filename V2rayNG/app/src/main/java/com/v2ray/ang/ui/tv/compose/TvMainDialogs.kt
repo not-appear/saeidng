@@ -70,6 +70,37 @@ internal fun TvDeleteConfirmDialog(
     )
 }
 
+/** SaeidNG: a TV confirmation with a caller-chosen confirm label; Cancel takes focus first. */
+@Composable
+internal fun TvConfirmDialog(
+    message: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dismissFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(dismissFocusRequester) { requestFocusWhenReady(dismissFocusRequester) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Text(
+                text = message,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+        },
+        confirmButton = {
+            TvDialogButton(text = confirmText, onClick = onConfirm)
+        },
+        dismissButton = {
+            TvDialogButton(stringResource(R.string.action_cancel), onDismiss, focusRequester = dismissFocusRequester)
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
+}
+
 @Composable
 internal fun TvDialogButton(
     text: String,
