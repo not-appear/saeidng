@@ -109,6 +109,7 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
+    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -165,6 +166,9 @@ fun MainScreen(
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) },
+        showUpdateAllConfirm = showUpdateAllConfirm,
+        onDismissUpdateAll = { showUpdateAllConfirm = false },
+        onConfirmUpdateAll = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) },
         showDonate = showDonate,
         onDismissDonate = { showDonate = false },
         onCopyDonationAddress = { address -> onAction(MainAction.CopyDonationAddress(address)) },
@@ -213,7 +217,7 @@ fun MainScreen(
             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
-            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
         }
     }
@@ -305,7 +309,7 @@ fun MainScreen(
                             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
                             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
                             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
-                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
                         }
                     }

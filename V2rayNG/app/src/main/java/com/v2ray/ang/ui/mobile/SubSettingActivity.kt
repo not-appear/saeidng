@@ -59,6 +59,7 @@ import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
@@ -153,6 +154,7 @@ fun SubSettingScreen(
     val collapsedCategories by viewModel.collapsedCategoriesFlow.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
     // PattNG: read off the main thread with the subscriptions, see SubscriptionsViewModel.reload.
     val confirmRemove by viewModel.confirmRemove.collectAsStateWithLifecycle()
@@ -238,7 +240,7 @@ fun SubSettingScreen(
                                 text = { Text(stringResource(R.string.title_sub_update)) },
                                 onClick = {
                                     showMenu = false
-                                    onSubUpdate(null)
+                                    showUpdateAllConfirm = true
                                 }
                             )
                             DropdownMenuItem(
@@ -489,6 +491,17 @@ fun SubSettingScreen(
                 onRemoveSub(target.guid)
             },
             onDismiss = { removeTarget = null }
+        )
+    }
+
+    if (showUpdateAllConfirm) {
+        // SaeidNG: updating every subscription replaces configs wholesale; warn before it starts.
+        ConfirmDialog(
+            title = stringResource(R.string.title_sub_update),
+            message = stringResource(R.string.confirm_update_all_subscriptions),
+            confirmText = stringResource(R.string.title_sub_update),
+            onConfirm = { showUpdateAllConfirm = false; onSubUpdate(null) },
+            onDismiss = { showUpdateAllConfirm = false }
         )
     }
 

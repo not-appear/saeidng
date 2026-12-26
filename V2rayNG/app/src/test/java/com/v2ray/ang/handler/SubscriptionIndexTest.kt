@@ -2,6 +2,7 @@ package com.v2ray.ang.handler
 
 import android.text.TextUtils
 import android.util.Log
+import android.webkit.URLUtil
 import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -33,6 +34,9 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.net.ServerSocket
+import java.util.Collections
+import kotlin.concurrent.thread
 
 class SubscriptionIndexTest {
     private val mainValues = mutableMapOf<String, String>()
@@ -800,6 +804,96 @@ class SubscriptionIndexTest {
         assertEquals("""["$imported"]""", mainValues["SUB_SERVERS_a"])
         assertEquals(imported, mainValues["SELECTED_SERVER"])
         verify(profiles).removeValuesForKeys(arrayOf("p1", "p2"))
+    }
+
+    @Test
+    fun anUpdateKeepsMatchedGuidManualEditAndPingHistory() {
+        mainValues["SUB_SERVERS_a"] = """["p1","p2"]"""
+        mainValues["SELECTED_SERVER"] = "p2"
+        stored("p1", "a")
+        profileValues["p2"] = JsonUtil.toJson(ProfileItem.create(EConfigType.VLESS).apply {
+            subscriptionId = "a"
+            remarks = "Imported"
+            server = "edited.example.com"
+            serverPort = "8443"
+            password = "12345678-1234-1234-1234-1234567890ab"
+            sni = "edited-sni.example.com"
+        })
+        tested("p2", 123)
+
+        assertEquals(1 to 0, importReplacing("a"))
+
+        assertEquals("""["p2"]""", mainValues["SUB_SERVERS_a"])
+        assertEquals("p2", mainValues["SELECTED_SERVER"])
+        val kept = JsonUtil.fromJson(profileValues.getValue("p2"), ProfileItem::class.java)
+        assertEquals("edited.example.com", kept?.server)
+        assertEquals("edited-sni.example.com", kept?.sni)
+        assertEquals(123L, JsonUtil.fromJson(affiliationValues.getValue("p2"), ServerAffiliationInfo::class.java)?.testDelayMillis)
+        verify(profiles).removeValuesForKeys(arrayOf("p1"))
+        verify(affiliations).removeValuesForKeys(arrayOf("p1"))
+    }
+
+    @Test
+    fun importingOneSubscriptionLinkUpdatesOnlyThatSubscription() {
+        val requestedPaths = Collections.synchronizedList(mutableListOf<String>())
+        ServerSocket(0).use { server ->
+            val worker = thread(isDaemon = true) {
+                while (!server.isClosed) {
+                    try {
+                        server.accept().use { socket ->
+                            val reader = socket.getInputStream().bufferedReader()
+                            val requestLine = reader.readLine().orEmpty()
+                            requestedPaths += requestLine.split(' ').getOrNull(1).orEmpty()
+                            while (true) {
+                                val line = reader.readLine()
+                                if (line.isNullOrEmpty()) break
+                            }
+                            val body = LINK.toByteArray()
+                            socket.getOutputStream().apply {
+                                write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                write(body)
+                                flush()
+                            }
+                        }
+                    } catch (_: Exception) {
+                        break
+                    }
+                }
+            }
+            val oldUrl = "http://127.0.0.1:${server.localPort}/old"
+            val newUrl = "http://127.0.0.1:${server.localPort}/new#New"
+            mainValues["SUB_IDS"] = """["a"]"""
+            mainValues["SUB_SERVERS_a"] = """["p1"]"""
+            subValues["a"] = JsonUtil.toJson(SubscriptionItem(remarks = "Old", url = oldUrl))
+            stored("p1", "a")
+            tested("p1", 321)
+            whenever(profiles.encode(any<String>(), any<String>())).thenAnswer {
+                profileValues[it.getArgument(0)] = it.getArgument(1)
+                true
+            }
+
+            val result = mockStatic(Log::class.java).use {
+                mockStatic(TextUtils::class.java).use { textUtils ->
+                    textUtils.`when`<Boolean> { TextUtils.isEmpty(any()) }.thenAnswer {
+                        (it.getArgument<CharSequence?>(0)).isNullOrEmpty()
+                    }
+                    mockStatic(URLUtil::class.java).use { urlUtil ->
+                        urlUtil.`when`<Boolean> { URLUtil.isHttpsUrl(any()) }.thenReturn(false)
+                        urlUtil.`when`<Boolean> { URLUtil.isHttpUrl(any()) }.thenReturn(true)
+                        urlUtil.`when`<Boolean> { URLUtil.isValidUrl(any()) }.thenReturn(true)
+                        AngConfigManager.importBatchConfig(newUrl, "", append = false)
+                    }
+                }
+            }
+
+            assertEquals(0 to 1, result)
+            assertEquals(listOf("/new"), requestedPaths.toList())
+            assertEquals("""["p1"]""", mainValues["SUB_SERVERS_a"])
+            assertEquals(321L, JsonUtil.fromJson(affiliationValues.getValue("p1"), ServerAffiliationInfo::class.java)?.testDelayMillis)
+            val newSubId = MmkvManager.decodeSubsList().single { it != "a" }
+            assertEquals(1, MmkvManager.decodeServerList(newSubId).size)
+            worker.interrupt()
+        }
     }
 
     companion object {

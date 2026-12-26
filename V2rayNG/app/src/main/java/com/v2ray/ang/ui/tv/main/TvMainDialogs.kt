@@ -19,6 +19,7 @@ import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.dispatch
 import com.v2ray.ang.ui.mobile.main.component.serverMenuActions
 import com.v2ray.ang.ui.tv.compose.TvActionDialog
+import com.v2ray.ang.ui.tv.compose.TvConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvDeleteConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvQRCodeDialog
 
@@ -40,6 +41,7 @@ private data class TvDeleteTarget(val name: String, val origin: TvMainFocusTarge
 
 internal class TvMainDialogActions(
     val bulkDelete: (TvBulkDeleteTarget) -> Unit,
+    val updateSubscriptions: () -> Unit,
     val profileAction: (ProfileRowAction, ServerRowUiModel, String?) -> Unit
 )
 
@@ -53,6 +55,7 @@ internal fun TvMainDialogs(
     content: @Composable (TvMainDialogActions) -> Unit
 ) {
     var bulkDelete by remember { mutableStateOf<TvBulkDeleteTarget?>(null) }
+    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var shareTarget by remember { mutableStateOf<TvShareTarget?>(null) }
     var deleteTarget by rememberSaveable(stateSaver = TvDeleteTarget.Saver) { mutableStateOf<TvDeleteTarget?>(null) }
     var qrOrigin by rememberSaveable(stateSaver = TvMainFocusTarget.Profile.Saver) {
@@ -72,6 +75,15 @@ internal fun TvMainDialogs(
             message = stringResource(target.messageRes),
             onConfirm = { bulkDelete = null; onAction(target.action) },
             onDismiss = { bulkDelete = null }
+        )
+    }
+    if (showUpdateAllConfirm) {
+        // SaeidNG: updating every subscription replaces configs wholesale; warn before it starts.
+        TvConfirmDialog(
+            message = stringResource(R.string.confirm_update_all_subscriptions),
+            confirmText = stringResource(R.string.title_sub_update),
+            onConfirm = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) },
+            onDismiss = { showUpdateAllConfirm = false }
         )
     }
     shareTarget?.let { target ->
@@ -122,6 +134,7 @@ internal fun TvMainDialogs(
     content(
         TvMainDialogActions(
         bulkDelete = { bulkDelete = it },
+        updateSubscriptions = { showUpdateAllConfirm = true },
         profileAction = { action, row, neighbor ->
             val origin = TvMainFocusTarget.Profile(row.guid, action)
             when (action) {

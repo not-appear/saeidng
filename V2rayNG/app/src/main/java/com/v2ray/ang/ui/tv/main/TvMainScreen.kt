@@ -223,7 +223,8 @@ internal fun TvMainScreen(
                         onOpenDrawer = { openDrawer(TvMainFocusTarget.Toolbar) },
                         onMoveDown = { selectedGroup?.let { focusGroupTab(it.id) } ?: false },
                         onAction = onAction,
-                        onBulkDelete = dialogs.bulkDelete
+                        onBulkDelete = dialogs.bulkDelete,
+                        onUpdateSubscriptions = dialogs.updateSubscriptions
                     )
                 },
                 bottomBar = {

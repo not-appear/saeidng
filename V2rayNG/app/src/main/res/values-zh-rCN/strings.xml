@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">添加 [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">添加 [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">确定要删除当前显示的所有配置吗？</string>
+    <string name="confirm_update_all_subscriptions">更新所有订阅？其配置将被每个订阅的最新配置替换。匹配的配置会尽可能保留 ping 和测速历史及手动修改；不匹配的配置可能会失去这些内容。</string>
     <string name="confirm_delete_duplicate_profiles">确定要删除当前显示的所有重复配置吗？</string>
     <string name="confirm_delete_invalid_profiles">请先测试配置。确定要删除当前显示的所有无效配置吗？</string>
     <string name="confirm_delete_profile">确定要删除此配置吗？</string>

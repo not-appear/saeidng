@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">إضافة [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">إضافة [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">هل أنت متأكد من أنك تريد حذف جميع ملفات التعريف المعروضة حاليًا؟</string>
+    <string name="confirm_update_all_subscriptions">تحديث جميع الاشتراكات؟ سيتم استبدال إعداداتها بأحدث إصدار من كل اشتراك. تحتفظ الإعدادات المطابقة بسجل ping والسرعة والتعديلات اليدوية حيثما أمكن؛ وقد تفقدها الإعدادات غير المطابقة.</string>
     <string name="confirm_delete_duplicate_profiles">هل أنت متأكد من أنك تريد حذف جميع ملفات التعريف المكررة المعروضة حاليًا؟</string>
     <string name="confirm_delete_invalid_profiles">يرجى اختبار ملفات التعريف أولًا. هل أنت متأكد من أنك تريد حذف جميع ملفات التعريف غير الصالحة المعروضة حاليًا؟</string>
     <string name="confirm_delete_profile">هل أنت متأكد من أنك تريد حذف ملف التعريف هذا؟</string>

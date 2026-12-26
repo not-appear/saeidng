@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">Adicionar [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">Adicionar [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Tem a certeza de que pretende eliminar todos os perfis atualmente apresentados?</string>
+    <string name="confirm_update_all_subscriptions">Atualizar todas as subscrições? As configurações serão substituídas pelas mais recentes de cada subscrição. As configurações correspondentes mantêm o histórico de ping e velocidade e as edições manuais quando possível; as sem correspondência podem perdê-los.</string>
     <string name="confirm_delete_duplicate_profiles">Tem a certeza de que pretende eliminar todos os perfis duplicados atualmente apresentados?</string>
     <string name="confirm_delete_invalid_profiles">Teste primeiro os perfis. Tem a certeza de que pretende eliminar todos os perfis inválidos atualmente apresentados?</string>
     <string name="confirm_delete_profile">Tem a certeza de que pretende eliminar este perfil?</string>

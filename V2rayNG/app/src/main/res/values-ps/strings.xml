@@ -42,6 +42,7 @@
     <string name="menu_item_import_config_manually_hysteria2">[Hysteria2] زیاتول</string>
     <string name="menu_item_import_config_manually_masque">[MASQUE] زیاتول</string>
     <string name="confirm_delete_visible_profiles">ایا ډاډه یاست چې غواړئ ټول هغه پروفایلونه ړنګ کړئ چې اوس ښکاري؟</string>
+    <string name="confirm_update_all_subscriptions">ټول ګډونونه تازه شي؟ د هغوی تنظیمات به د هر ګډون په وروستي نسخه بدل شي. سمون لرونکي تنظیمات، چېرې چې شوني وي، د ping او سرعت تاریخچه او لاسي بدلونونه ساتي؛ بې سمون تنظیمات ښايي هغه له لاسه ورکړي.</string>
     <string name="confirm_delete_duplicate_profiles">ایا ډاډه یاست چې غواړئ ټول تکراري پروفایلونه ړنګ کړئ چې اوس ښکاري؟</string>
     <string name="confirm_delete_invalid_profiles">مهرباني وکړئ لومړی پروفایلونه وازمویئ. ایا ډاډه یاست چې غواړئ ټول ناسم پروفایلونه ړنګ کړئ چې اوس ښکاري؟</string>
     <string name="confirm_delete_profile">ایا ډاډه یاست چې غواړئ دا پروفایل ړنګ کړئ؟</string>

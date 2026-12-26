@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">[Hysteria2] যোগ করুন</string>
     <string name="menu_item_import_config_manually_masque">[MASQUE] যোগ করুন</string>
     <string name="confirm_delete_visible_profiles">আপনি কি বর্তমানে প্রদর্শিত সব প্রোফাইল মুছে ফেলতে চান?</string>
+    <string name="confirm_update_all_subscriptions">সব সাবস্ক্রিপশন আপডেট করবেন? তাদের কনফিগ প্রতিটি সাবস্ক্রিপশনের সর্বশেষ সংস্করণ দিয়ে প্রতিস্থাপিত হবে। মিল থাকা কনফিগগুলো সম্ভব হলে ping ও গতির ইতিহাস এবং ম্যানুয়াল সম্পাদনা রাখবে; মিল না থাকা কনফিগগুলো সেগুলো হারাতে পারে।</string>
     <string name="confirm_delete_duplicate_profiles">আপনি কি বর্তমানে প্রদর্শিত সব সদৃশ প্রোফাইল মুছে ফেলতে চান?</string>
     <string name="confirm_delete_invalid_profiles">প্রথমে প্রোফাইলগুলো পরীক্ষা করুন। আপনি কি বর্তমানে প্রদর্শিত সব অবৈধ প্রোফাইল মুছে ফেলতে চান?</string>
     <string name="confirm_delete_profile">আপনি কি এই প্রোফাইলটি মুছে ফেলতে চান?</string>
