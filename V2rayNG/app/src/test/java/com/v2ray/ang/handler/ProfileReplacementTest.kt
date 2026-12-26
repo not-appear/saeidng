@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ProfileReplacementTest {
@@ -164,6 +165,70 @@ class ProfileReplacementTest {
         )
 
         assertEquals(listOf("hand-made", "hand-made-chain"), result)
+    }
+
+    @Test
+    fun `replacement reuses guid and keeps manual edit with same credential`() {
+        val stored = profile(remarks = "Node", server = "edited.example.com", port = "8443", password = "secret").apply {
+            sni = "edited-sni.example.com"
+            subscriptionId = "sub"
+        }
+        val incoming = profile(remarks = "Node", server = "origin.example.com", port = "443", password = "secret").apply {
+            subscriptionId = "sub"
+        }
+
+        val merged = ProfileReplacement.mergeReplacement(
+            replacedProfiles = mapOf("old-guid" to stored),
+            profiles = mapOf("new-guid" to incoming),
+        )
+
+        assertEquals(setOf("old-guid"), merged.profiles.keys)
+        assertEquals("edited.example.com", merged.profiles.getValue("old-guid").server)
+        assertEquals("edited-sni.example.com", merged.profiles.getValue("old-guid").sni)
+        assertEquals(setOf("old-guid"), merged.reusedGuids)
+    }
+
+    @Test
+    fun `replacement reuses guid but accepts rotated credential at same endpoint`() {
+        val stored = profile(remarks = "Node", server = "host", port = "443", password = "old-secret")
+        val incoming = profile(remarks = "Node", server = "host", port = "443", password = "new-secret")
+
+        val merged = ProfileReplacement.mergeReplacement(
+            replacedProfiles = mapOf("old-guid" to stored),
+            profiles = mapOf("new-guid" to incoming),
+        )
+
+        assertEquals(setOf("old-guid"), merged.profiles.keys)
+        assertEquals("new-secret", merged.profiles.getValue("old-guid").password)
+    }
+
+    @Test
+    fun `ambiguous remarks do not reuse a guid`() {
+        val merged = ProfileReplacement.mergeReplacement(
+            replacedProfiles = mapOf(
+                "old-1" to profile(remarks = "Node", server = "one", port = "443", password = "one"),
+                "old-2" to profile(remarks = "Node", server = "two", port = "443", password = "two"),
+            ),
+            profiles = mapOf(
+                "new-1" to profile(remarks = "Node", server = "three", port = "443", password = "three"),
+            ),
+        )
+
+        assertEquals(setOf("new-1"), merged.profiles.keys)
+        assertTrue(merged.reusedGuids.isEmpty())
+    }
+
+    @Test
+    fun `exact replacement keeps stored remarks under old guid`() {
+        val stored = profile(remarks = "My name", server = "host", port = "443", password = "secret")
+        val incoming = profile(remarks = "Provider name", server = "host", port = "443", password = "secret")
+
+        val merged = ProfileReplacement.mergeReplacement(
+            replacedProfiles = mapOf("old-guid" to stored),
+            profiles = mapOf("new-guid" to incoming),
+        )
+
+        assertEquals("My name", merged.profiles.getValue("old-guid").remarks)
     }
 
     private fun group(type: EConfigType, remarks: String) = ProfileItem.create(type).apply {

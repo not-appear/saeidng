@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">Добавить Hysteria2</string>
     <string name="menu_item_import_config_manually_masque">Добавить MASQUE</string>
     <string name="confirm_delete_visible_profiles">Удалить все отображаемые профили?</string>
+    <string name="confirm_update_all_subscriptions">Обновить все подписки? Их конфигурации будут заменены последними из каждой подписки. Совпадающие конфигурации по возможности сохранят историю ping и скорости и ручные правки; несовпадающие могут их потерять.</string>
     <string name="confirm_delete_duplicate_profiles">Удалить все отображаемые дубликаты профилей?</string>
     <string name="confirm_delete_invalid_profiles">Выполните проверку перед удалением! Удалить все отображаемые нерабочие профили?</string>
     <string name="confirm_delete_profile">Удалить этот профиль?</string>

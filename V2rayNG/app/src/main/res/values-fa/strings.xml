@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">افزودن [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">افزودن [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های نمایش‌داده‌شده را حذف کنید؟</string>
+    <string name="confirm_update_all_subscriptions">همه اشتراک‌ها به‌روزرسانی شوند؟ کانفیگ‌های آن‌ها با تازه‌ترین نسخه هر اشتراک جایگزین می‌شوند. کانفیگ‌های منطبق، در صورت امکان، سابقه پینگ و سرعت و تغییرات دستی را نگه می‌دارند؛ کانفیگ‌های نامنطبق ممکن است آن‌ها را از دست بدهند.</string>
     <string name="confirm_delete_duplicate_profiles">آیا مطمئن هستید که می‌خواهید همه پروفایل‌های تکراری نمایش‌داده‌شده را حذف کنید؟</string>
     <string name="confirm_delete_invalid_profiles">لطفاً ابتدا پروفایل‌ها را آزمایش کنید. آیا مطمئن هستید که می‌خواهید همه پروفایل‌های نامعتبر نمایش‌داده‌شده را حذف کنید؟</string>
     <string name="confirm_delete_profile">آیا مطمئن هستید که می‌خواهید این پروفایل را حذف کنید؟</string>

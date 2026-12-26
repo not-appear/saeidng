@@ -110,6 +110,12 @@ internal fun TvSubscriptionUpdateDialog(
 
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.title_sub_update_more)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            // SaeidNG: warn that updating replaces configs before the selected subscriptions update.
+            Text(
+                text = stringResource(R.string.confirm_update_all_subscriptions),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
             for ((id, subscription) in subscriptions) key(id) {
                 choice(id, subscription.remarks.ifEmpty { subscription.url }, checked = id in ids) {
                     selectedIds = if (it) ids + id else ids - id

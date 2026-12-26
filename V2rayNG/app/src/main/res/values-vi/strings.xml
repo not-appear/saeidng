@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">Thêm [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">Thêm [MASQUE]</string>
     <string name="confirm_delete_visible_profiles">Bạn có chắc muốn xóa tất cả cấu hình đang hiển thị không?</string>
+    <string name="confirm_update_all_subscriptions">Cập nhật tất cả gói đăng ký? Cấu hình của chúng sẽ được thay bằng bản mới nhất từ mỗi gói. Cấu hình khớp sẽ giữ lịch sử ping, tốc độ và chỉnh sửa thủ công nếu có thể; cấu hình không khớp có thể mất chúng.</string>
     <string name="confirm_delete_duplicate_profiles">Bạn có chắc muốn xóa tất cả cấu hình trùng lặp đang hiển thị không?</string>
     <string name="confirm_delete_invalid_profiles">Vui lòng kiểm tra các cấu hình trước. Bạn có chắc muốn xóa tất cả cấu hình không hợp lệ đang hiển thị không?</string>
     <string name="confirm_delete_profile">Bạn có chắc muốn xóa cấu hình này không?</string>

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 
 data class ServerDeleteTarget(
@@ -53,6 +54,9 @@ fun MainDialogs(
     showRemoveConfirm: ServerDeleteTarget?,
     onDismissRemove: () -> Unit,
     onConfirmRemove: (String) -> Unit,
+    showUpdateAllConfirm: Boolean,
+    onDismissUpdateAll: () -> Unit,
+    onConfirmUpdateAll: () -> Unit,
     showDonate: Boolean,
     onDismissDonate: () -> Unit,
     onCopyDonationAddress: (String) -> Unit,
@@ -85,6 +89,16 @@ fun MainDialogs(
             itemName = target.profileName,
             onConfirm = { onConfirmRemove(target.guid) },
             onDismiss = onDismissRemove
+        )
+    }
+    if (showUpdateAllConfirm) {
+        // SaeidNG: updating every subscription replaces configs wholesale; warn before it starts.
+        ConfirmDialog(
+            title = stringResource(R.string.title_sub_update),
+            message = stringResource(R.string.confirm_update_all_subscriptions),
+            confirmText = stringResource(R.string.title_sub_update),
+            onConfirm = onConfirmUpdateAll,
+            onDismiss = onDismissUpdateAll
         )
     }
     if (showDonate) {
