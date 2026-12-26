@@ -763,10 +763,6 @@ fun IosServerGridCell(
                 ActiveBadge()
                 Spacer(modifier = Modifier.width(4.dp))
             }
-            if (hasSpeedTestHistory) {
-                SpeedHistoryBadge(speedTestScore)
-                Spacer(modifier = Modifier.width(4.dp))
-            }
             FavoriteStarButton(
                 isFavorite = isFavorite,
                 onToggle = onToggleFavorite,
@@ -818,6 +814,10 @@ fun IosServerGridCell(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
+            if (hasSpeedTestHistory) {
+                Spacer(modifier = Modifier.width(6.dp))
+                SpeedHistoryBadge(speedTestScore)
+            }
             if (testResult.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(

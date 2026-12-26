@@ -127,6 +127,7 @@ open class MainActivity : HelperBaseComponentActivity() {
         super.onStart()
         // The service can have gone away while the screen was not shown, without a word if its process died.
         mainViewModel.onAction(MainAction.RefreshServiceState)
+        mainViewModel.refreshSpeedTestBadges()
     }
 
     override fun onNewIntent(intent: Intent) {
