@@ -120,6 +120,12 @@ android {
             // The key is @API(status = EXPERIMENTAL) in JUnit 6; after a JUnit upgrade, check
             // that a temporary `@Test fun probe() = 1` still fails the unit test task.
             it.systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
+            // SaeidNG: a failing test's message and output belong in the CI log, not only in the HTML report.
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStandardStreams = true
+            }
         }
     }
 
