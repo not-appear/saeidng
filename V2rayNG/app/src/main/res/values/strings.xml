@@ -1052,4 +1052,5 @@
     <string name="speed_test_wifi_name_body">Android only shows the Wi-Fi name (SSID) with the Location permission. Allow it and each result records which Wi-Fi it was measured on; decline and results just say “Wi-Fi”. The name is stored only in the result history on this device.</string>
     <string name="speed_test_wifi_name_allow">Allow</string>
     <string name="speed_test_wifi_name_skip">Not now</string>
+    <string name="speed_test_config_gone">This config is no longer in your subscriptions, so it cannot be starred or set active.</string>
 </resources>
