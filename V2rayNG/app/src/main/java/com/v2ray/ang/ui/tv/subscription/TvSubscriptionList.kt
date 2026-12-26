@@ -43,6 +43,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.ui.tv.compose.DpadReorderItem
 import com.v2ray.ang.ui.tv.compose.TvActionDialog
+import com.v2ray.ang.ui.tv.compose.TvConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvDeleteConfirmDialog
 import com.v2ray.ang.ui.tv.compose.TvIconButton
 import com.v2ray.ang.ui.tv.compose.TvQRCodeDialog
@@ -160,7 +161,7 @@ internal fun TvSubscriptionList(
                     edit(SubscriptionControl.Add)
                 }
                 topAction(SubscriptionControl.Update, R.drawable.ic_cloud_download_24dp, R.string.action_update_subscriptions,
-                    R.string.acc_update_subscriptions) { if (ready && !updating) onUpdate(null) }
+                    R.string.acc_update_subscriptions) { if (ready && !updating) openDialog(SubscriptionControl.Update) }
                 topAction(SubscriptionControl.UpdateMore, R.drawable.ic_settings_24dp, R.string.title_sub_update_more,
                     R.string.title_sub_update_more) { if (ready && !updating) openDialog(SubscriptionControl.UpdateMore) }
             }
@@ -200,6 +201,15 @@ internal fun TvSubscriptionList(
     val selected = groups.find { it.guid == focusedId }
     if (ready) {
         when (dialog) {
+            SubscriptionControl.Update -> {
+                // SaeidNG: updating every subscription replaces configs wholesale; warn before it starts.
+                TvConfirmDialog(
+                    message = stringResource(R.string.confirm_update_all_subscriptions),
+                    confirmText = stringResource(R.string.title_sub_update),
+                    onConfirm = { dismiss(); onUpdate(null) },
+                    onDismiss = dismiss
+                )
+            }
             SubscriptionControl.UpdateMore -> {
                 TvSubscriptionUpdateDialog(getUpdatableSubscriptions, onSetUpdateOption,
                     onConfirm = { ids -> dismiss(); onUpdateMore(ids) }, onDismiss = dismiss)

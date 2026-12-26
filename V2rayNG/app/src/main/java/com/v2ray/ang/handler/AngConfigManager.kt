@@ -200,15 +200,21 @@ object AngConfigManager {
                 count = parseCustomConfigServer(server, subid, append)
             }
 
-            var countSub = parseBatchSubscription(server)
-            if (countSub <= 0) {
-                countSub = parseBatchSubscription(Base64Util.decode(server))
+            var importedSubscriptionIds = parseBatchSubscription(server)
+            if (importedSubscriptionIds.isEmpty()) {
+                importedSubscriptionIds = parseBatchSubscription(Base64Util.decode(server))
             }
-            if (countSub > 0) {
-                updateConfigViaSubAll()
+            // SaeidNG: importing a subscription link updates only the subscription(s) just imported.
+            // Updating every subscription here silently replaced all configs, wiping manual edits and
+            // ping history across unrelated subscriptions.
+            if (importedSubscriptionIds.isNotEmpty()) {
+                val imported = importedSubscriptionIds.toSet()
+                MmkvManager.decodeSubscriptions()
+                    .filter { it.guid in imported }
+                    .forEach { updateConfigViaSub(it) }
             }
 
-            count to countSub
+            count to importedSubscriptionIds.size
         } catch (e: ProfileStorageException) {
             LogUtil.e(AppConfig.TAG, "Failed to store imported profiles", e)
             0 to 0
@@ -219,27 +225,27 @@ object AngConfigManager {
      * Parses a batch of subscriptions.
      *
      * @param servers The servers string.
-     * @return The number of subscriptions parsed.
+     * @return The GUIDs of the subscriptions newly imported; already-known links are not included.
      */
-    private fun parseBatchSubscription(servers: String?): Int {
+    private fun parseBatchSubscription(servers: String?): List<String> {
         try {
             if (servers == null) {
-                return 0
+                return emptyList()
             }
 
-            var count = 0
+            val imported = mutableListOf<String>()
             servers.lines()
                 .distinct()
                 .forEach { str ->
                     if (Utils.isValidSubUrl(str)) {
-                        count += importUrlAsSubscription(str)
+                        importUrlAsSubscription(str)?.let { imported += it }
                     }
                 }
-            return count
+            return imported
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to parse batch subscription", e)
         }
-        return 0
+        return emptyList()
     }
 
     /**
@@ -696,13 +702,13 @@ object AngConfigManager {
      * Imports a URL as a subscription.
      *
      * @param url The URL.
-     * @return The number of subscriptions imported.
+     * @return The new subscription's GUID, or null when the link was already known or could not be stored.
      */
-    private fun importUrlAsSubscription(url: String): Int {
+    private fun importUrlAsSubscription(url: String): String? {
         val subscriptions = MmkvManager.decodeSubscriptions()
         subscriptions.forEach {
             if (it.subscription.url == url) {
-                return 0
+                return null
             }
         }
         val uri = URI(Utils.fixIllegalUrl(url))
@@ -710,7 +716,7 @@ object AngConfigManager {
         subItem.remarks = uri.fragment ?: "import sub"
         subItem.url = url
         // PattNG: stored and listed in one hold of the profile index lock, checked; a refusal is logged there.
-        return if (MmkvManager.tryEncodeSubscription("", subItem) != null) 1 else 0
+        return MmkvManager.tryEncodeSubscription("", subItem)
     }
 
     /** Generates a description for the profile.
