@@ -520,6 +520,22 @@ class MainViewModel(
         }
     }
 
+    /** SaeidNG: re-read speed-test scores into already-built rows (returning from Speed test). */
+    fun refreshSpeedTestBadges() {
+        val guids = com.v2ray.ang.handler.ConfigSpeedTest.storedGuidsWithHistory()
+        val scores = com.v2ray.ang.handler.ConfigSpeedTest.storedBestScores()
+        groupUiFlows.values.forEach { flow ->
+            flow.update { current ->
+                current.copy(rows = current.rows.map { row ->
+                    val has = row.guid in guids
+                    val score = scores[row.guid]
+                    if (row.hasSpeedTestHistory == has && row.speedTestScore == score) row
+                    else row.copy(hasSpeedTestHistory = has, speedTestScore = score)
+                })
+            }
+        }
+    }
+
     fun refreshUiSettings() {
         _uiState.update {
             it.copy(
