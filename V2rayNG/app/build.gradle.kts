@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 798
-        // SaeidNG: PattNG 2.4.7-P85 base (core a1798deb); speed-test feedback: longer phases, upload fix, Best score, connected network, active/favorite actions.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.7.20"
+        versionCode = 799
+        // SaeidNG: rebased onto PattNG 2.4.9-P86 (core e97ee50d); all SaeidNG customizations carried over, incl. 2.4.7.18-20 speed-history star and speed-score sort.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9.1"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

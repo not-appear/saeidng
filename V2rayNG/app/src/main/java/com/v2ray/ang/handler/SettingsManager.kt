@@ -62,7 +62,6 @@ object SettingsManager {
         MmkvManager.encodeSettings(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
         MmkvManager.encodeSettings(AppConfig.PREF_LOCAL_DNS_ENABLED, true)
         MmkvManager.encodeSettings(AppConfig.PREF_SNIFFING_ENABLED, true)
-        MmkvManager.encodeSettings(AppConfig.PREF_MUX_ENABLED, false)
         MmkvManager.encodeSettings(migrationKey, true)
     }
 
