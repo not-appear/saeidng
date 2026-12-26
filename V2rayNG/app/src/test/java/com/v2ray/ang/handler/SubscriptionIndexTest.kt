@@ -839,26 +839,34 @@ class SubscriptionIndexTest {
         ServerSocket(0).use { server ->
             val worker = thread(isDaemon = true) {
                 while (!server.isClosed) {
-                    try {
-                        server.accept().use { socket ->
-                            val reader = socket.getInputStream().bufferedReader()
-                            val requestLine = reader.readLine().orEmpty()
-                            // OkHttp may open a speculative connection it never sends a request on.
-                            if (requestLine.isBlank()) return@use
-                            requestedPaths += requestLine.split(' ').getOrNull(1).orEmpty()
-                            while (true) {
-                                val line = reader.readLine()
-                                if (line.isNullOrEmpty()) break
-                            }
-                            val body = LINK.toByteArray()
-                            socket.getOutputStream().apply {
-                                write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                                write(body)
-                                flush()
-                            }
-                        }
+                    val socket = try {
+                        server.accept()
                     } catch (_: Exception) {
                         break
+                    }
+                    // One thread per connection: OkHttp may open a speculative connection it never
+                    // sends a request on, and it must not block the real request behind it.
+                    thread(isDaemon = true) {
+                        try {
+                            socket.use {
+                                val reader = it.getInputStream().bufferedReader()
+                                val requestLine = reader.readLine().orEmpty()
+                                if (requestLine.isBlank()) return@thread
+                                requestedPaths += requestLine.split(' ').getOrNull(1).orEmpty()
+                                while (true) {
+                                    val line = reader.readLine()
+                                    if (line.isNullOrEmpty()) break
+                                }
+                                val body = LINK.toByteArray()
+                                it.getOutputStream().apply {
+                                    write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                    write(body)
+                                    flush()
+                                }
+                            }
+                        } catch (_: Exception) {
+                            // A speculative connection closing is not a test failure.
+                        }
                     }
                 }
             }
