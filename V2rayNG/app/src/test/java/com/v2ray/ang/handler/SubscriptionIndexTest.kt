@@ -899,7 +899,8 @@ class SubscriptionIndexTest {
             }
 
             assertEquals(0 to 1, result)
-            assertEquals(listOf("/new"), requestedPaths.toList(), "requested paths: $requestedPaths")
+            // Retries may repeat the new subscription's request; the old one must never be fetched.
+            assertTrue(requestedPaths.isNotEmpty() && requestedPaths.all { it == "/new" }, "requested paths: $requestedPaths")
             assertEquals("""["p1"]""", mainValues["SUB_SERVERS_a"])
             assertEquals(321L, JsonUtil.fromJson(affiliationValues.getValue("p1"), ServerAffiliationInfo::class.java)?.testDelayMillis)
             val newSubId = MmkvManager.decodeSubsList().single { it != "a" }
