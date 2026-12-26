@@ -254,6 +254,91 @@ object ConfigSpeedTest {
         history.mapTo(mutableSetOf()) { it.guid }
 
     /**
+     * SaeidNG: the current guid a history [entry] names among [candidates]
+     * (guid, profile, subscription name), or null. A subscription update
+     * or a backup restore can replace a config's guid while its history
+     * keeps the old one, so starring from History matched nothing and
+     * silently did nothing. Tiers are strictest first and the looser ones
+     * match only when unique, so an ambiguous name never stars a guess.
+     */
+    fun resolveEntryGuid(
+        entry: Entry,
+        candidates: List<Triple<String, ProfileItem, String>>,
+    ): String? {
+        candidates.firstOrNull { it.first == entry.guid }?.let { return it.first }
+        fun same(left: String?, right: String?): Boolean =
+            !left.isNullOrBlank() && !right.isNullOrBlank() &&
+                left.trim().equals(right.trim(), ignoreCase = true)
+        fun serverOf(profile: ProfileItem): String {
+            val host = profile.server?.takeIf { it.isNotBlank() } ?: return ""
+            val port = profile.serverPort?.takeIf { it.isNotBlank() }
+            return if (port != null) "$host:$port" else host
+        }
+        fun unique(matches: List<Triple<String, ProfileItem, String>>): String? =
+            matches.singleOrNull()?.first
+        val named = candidates.filter { (_, profile, _) ->
+            same(profile.remarks, entry.configName) &&
+                (entry.protocol.isBlank() || same(profile.configType.name, entry.protocol))
+        }
+        unique(named.filter { (_, profile, subName) ->
+            same(serverOf(profile), entry.server) && same(subName, entry.subscriptionName)
+        })?.let { return it }
+        unique(named.filter { (_, profile, _) ->
+            same(serverOf(profile), entry.server)
+        })?.let { return it }
+        unique(named.filter { (_, _, subName) ->
+            same(subName, entry.subscriptionName)
+        })?.let { return it }
+        return unique(named)
+    }
+
+    /**
+     * SaeidNG: [entry]'s current guid in the stored configs, re-matched by
+     * identity when its recorded guid is gone (see [resolveEntryGuid]).
+     * The subscription the entry names is searched first; only when that
+     * finds nothing is every config scanned. Null when the config itself
+     * is gone or the match is ambiguous.
+     */
+    fun resolveCurrentGuid(entry: Entry): String? {
+        if (MmkvManager.decodeServerConfig(entry.guid) != null) return entry.guid
+        val subscriptions = MmkvManager.decodeSubscriptions()
+        fun candidatesOf(subscriptionIds: List<String>) =
+            subscriptionIds.flatMap { subscriptionId ->
+                val subName = subscriptions.firstOrNull { it.guid == subscriptionId }
+                    ?.subscription?.remarks ?: "Default"
+                MmkvManager.decodeServerList(subscriptionId).mapNotNull { guid ->
+                    MmkvManager.decodeServerConfig(guid)?.let { Triple(guid, it, subName) }
+                }
+            }
+        val namedIds = subscriptions
+            .filter { it.subscription.remarks.trim()
+                .equals(entry.subscriptionName.trim(), ignoreCase = true) }
+            .map { it.guid }
+        if (namedIds.isNotEmpty()) {
+            resolveEntryGuid(entry, candidatesOf(namedIds))?.let { return it }
+        }
+        val allIds = listOf(AppConfig.DEFAULT_SUBSCRIPTION_ID) + subscriptions.map { it.guid }
+        return resolveEntryGuid(entry, candidatesOf(allIds))
+    }
+
+    /**
+     * SaeidNG: points every history entry recorded under [oldGuid] at
+     * [newGuid] after a re-match, so its star/active state and score
+     * badge follow the config. Returns the stored history as updated.
+     */
+    fun remapHistoryGuid(oldGuid: String, newGuid: String): List<Entry> {
+        val history = loadHistory()
+        if (oldGuid == newGuid || history.none { it.guid == oldGuid }) return history
+        val updated = history.map {
+            if (it.guid == oldGuid) it.copy(guid = newGuid) else it
+        }
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_SPEED_TEST_HISTORY, serializeHistory(updated)
+        )
+        return updated
+    }
+
+    /**
      * SaeidNG: each config's best total score across its history, for the
      * main-list badge ("Score 39" instead of a plain "Speed" mark).
      * Configs whose tests all failed have no score and are absent.
