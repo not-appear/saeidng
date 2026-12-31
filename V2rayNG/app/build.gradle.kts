@@ -23,9 +23,9 @@ android {
         applicationId = "com.saeid.saeidng"
         minSdk = 29
         targetSdk = 37
-        versionCode = 800
-        // SaeidNG: rebased onto PattNG 2.4.9-P87 (core c4f9fe83, Decoy222 SNI-spoofing fixes); all SaeidNG customizations carried over unchanged from 2.4.9.1.
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9.2"
+        versionCode = 801
+        // SaeidNG: rebased onto PattNG 2.4.9-P88 (core b20ccb20, xray-core v26.12.30, improved Decoy222); all SaeidNG customizations carried over unchanged from 2.4.9.2.
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9.3"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
